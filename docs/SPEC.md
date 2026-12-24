@@ -1,6 +1,6 @@
 # ShiftSolver — Specification (v0.1)
 
-Status: `requirements.py` (section 4) is built; the other modules are design only. Every module (`requirements.py`, `model.py`, `validate.py`,
+Status: `requirements.py` (section 4) and the sample datasets (section 10) are built; the other modules are design only. Every module (`requirements.py`, `model.py`, `validate.py`,
 `baseline.py`, `app.py`) is built from this document. If code and spec disagree, fix one of them
 on purpose, never silently.
 
@@ -305,7 +305,10 @@ The baseline may be worse or leave more shortfall; it is checked by the same val
 
 ---
 
-## 10. Synthetic sample datasets (to be generated later, fixed seed, no real data)
+## 10. Synthetic sample datasets (no real data)
+
+Written by `data/make_datasets.py`. All values are fixed below, so nothing is random and no seed is
+needed. Availability is full except where an exception is named.
 
 Hand estimates below are for sanity only; exact numbers come from the code and tests.
 
@@ -316,7 +319,7 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
   Weekends: 07–10 → 30, 10–12 → 55, 12–15 → 80, 15–19 → 40. Closed hours 0.
   → need ≈ 26 staff-hours per weekday, 32 per weekend day, ≈ 194 per week.
 - Staff (8): `S01–S03` supervisors (wage 2000, 24–40 h), `S04–S05` full-time (1500, 24–40 h),
-  `S06–S08` part-time (1300–1400, 8–20 h). Maximum capacity ≈ 260 h. 3 supervisors are needed because
+  `S06–S08` part-time (1300, 1350, 1400; 8–20 h). Maximum capacity ≈ 260 h. 3 supervisors are needed because
   the open hours require ≈ 14 supervisor shifts a week and each person can work at most 5.
 - Availability: mostly full days 07–19; `S06` only after 14:00 on weekdays (student).
 - **Expectation:** full coverage, zero penalty. Tests solver optimum ≤ baseline.
@@ -334,7 +337,7 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
 - **Expectation:** tight but feasible; night shifts exercise the wrap-around rest rule.
 
 ### 10.3 `cafe_stress` (understaffed café, tests the soft path)
-- `cafe_small` with demand × 1.25 (the minimum crew `m = 2` stays) and only 6 staff: remove `S03`
+- `cafe_small` with demand × 1.25 (not rounded, so 37.5 customers is possible; the minimum crew `m = 2` stays) and only 6 staff: remove `S03`
   (a supervisor) and `S08`; `S02` is unavailable on Saturday and Sunday.
   → need ≈ 237 staff-hours vs capacity ≈ 200; only 2 supervisors (≤ 10 shifts) for 14 needed.
 - **Expectation:** `short > 0`, `supshort > 0`, positive penalty cost, solver still returns a roster that

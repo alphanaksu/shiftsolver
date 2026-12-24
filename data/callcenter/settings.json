@@ -1,0 +1,13 @@
+{
+  "mode": "callcenter",
+  "aht_sec": 300,
+  "sl_target": 0.8,
+  "sl_seconds": 20,
+  "max_occupancy": 0.85,
+  "shrinkage": 0.3,
+  "min_rest_hours": 11,
+  "min_days_off": 2,
+  "penalty_short_cents": 100000,
+  "penalty_sup_cents": 100000,
+  "time_limit_sec": 30
+}

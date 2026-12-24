@@ -1,0 +1,12 @@
+{
+  "mode": "cafe",
+  "open_start": 7,
+  "open_end": 19,
+  "customers_per_staff_hour": 20,
+  "min_staff_open": 2,
+  "min_rest_hours": 11,
+  "min_days_off": 2,
+  "penalty_short_cents": 100000,
+  "penalty_sup_cents": 100000,
+  "time_limit_sec": 30
+}

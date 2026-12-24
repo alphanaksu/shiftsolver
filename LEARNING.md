@@ -12,3 +12,10 @@
 - Kavram (ondalık hata): Bilgisayar 21 / 0.70 işlemini 30.000000000000004 bulur. Yukarı yuvarlamadan önce bu küçük hatayı temizlemezsek boşuna bir kişi fazla planlarız.
 - Kavram (test): Cevabını önceden bildiğimiz soruları koda otomatik sorarız; kod bozulursa hemen anlarız.
 - Test sorusu: "Kafede müşteri sayısını kişi başı kapasiteye bölmek yeterken, çağrı merkezinde neden Erlang C gerekiyor?"
+
+## Oturum 3 — Örnek veri setleri
+- Ne değişti: `data/make_datasets.py` üç örnek veri seti yazıyor (küçük kafe, çağrı merkezi, personeli az kafe); 34 yeni test dosyaları kontrol ediyor.
+- Kavram (CSV ve JSON): CSV düz yazı halinde bir tablodur, her satır bir kayıt. JSON ise "ad: değer" listesi; ayarlar için uygun.
+- Kavram (üretici script): 15 dosyayı elle yazmak yerine tarifini yazdık. Bir sayı değişirse tarifi düzeltip script'i yeniden çalıştırırız; aynı tarif hep aynı dosyaları verir.
+- Kavram (kapasite): Herkesin `max_hours` toplamı ihtiyaçtan azsa (200 < 237) hiçbir plan tüm saatleri dolduramaz. `cafe_stress` bu durumu bilerek yaratıyor.
+- Test sorusu: "Toplam kapasite ihtiyaçtan fazla olsa bile bazı saatler neden yine de boş kalabilir?"
