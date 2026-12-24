@@ -1,0 +1,7 @@
+employee_id,wage_cents,min_hours,max_hours,is_supervisor
+S01,2000,24,40,1
+S02,2000,24,40,1
+S04,1500,24,40,0
+S05,1500,24,40,0
+S06,1300,8,20,0
+S07,1350,8,20,0
