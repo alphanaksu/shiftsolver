@@ -51,5 +51,12 @@
 ## Oturum 8 — Baseline tarifi
 - Ne değişti: Baseline artık önce sorumluları yazacak, sonra boş saatleri dolduracak, en son sözleşme saatlerini tamamlayacak. Tarif `docs/SPEC.md` 9. bölümde; kod değişmedi.
 - Kavram (açgözlü yöntem, greedy): Her adımda o an en iyi görüneni seçer ve geri dönüp düzeltmez. Hızlıdır, ama erken yaptığı bir seçim sonraki saatleri boş bırakabilir.
-- Kavram (taslakla denemek): Hangi sıranın iyi olduğunu tahmin etmek yerine atılacak küçük bir kodla ölçtük. Deneme, eski yüzde kuralının örnek verilerde hiç çalışmayacağını da gösterdi.
+- Kavram (taslakla denemek): Hangi sıranın iyi olduğunu tahmin etmek yerine atılacak küçük bir kodla ölçtük. Taslakta eski yüzde kuralı hiçbir veri setinde çalışmadı; 9. oturumda baseline güçlenince `callcenter` için çalışacağı görüldü. Yani taslak fikir verir, son sonucu asıl kod gösterir.
 - Test sorusu: "Bir plan ötekinden %10 ucuz ama 20 saat daha fazla eksiği var. Buna neden 'tasarruf' demiyoruz?"
+
+## Oturum 9 — Baseline
+- Ne değişti: `shiftsolver/baseline.py` solver kullanmadan, boşlukları sırayla doldurarak plan yapıyor; 50 yeni test var.
+- Kavram (eşitlik kuralı, tie-break): İki seçenek aynı derecede iyiyse hangisinin alınacağını söyler. Hep listedeki ilk kişiyi seçince onun haftası erken doldu ve çağrı merkezinde 56 saat eksik kaldı; en az çalışanı seçince 0.
+- Kavram (adil rakip): Solver'ı zayıf bir baseline ile karşılaştırırsak olduğundan iyi görünür. Makul bir baseline'a karşı bulunan %1,7 tasarruf, zayıf bir baseline'a karşı bulunan %4'ten daha inandırıcıdır.
+- Kavram (bilerek hata koymak): Testlerin işe yaradığını anlamak için koda 43 küçük hata koyduk. Kaçan hatalar, hangi testin eksik olduğunu gösterdi.
+- Test sorusu: "Baseline her adımda en ucuz seçeneği alıyor. Buna rağmen haftanın toplamı neden solver'dan pahalı çıkabiliyor?"
