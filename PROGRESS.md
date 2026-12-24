@@ -20,3 +20,16 @@
 - Decided: part-time cafe wages are 1300, 1350 and 1400 cents; cafe_stress demand is not rounded (37.5 customers is fine); nothing is random, so there is no seed.
 - Not checked: the app smoke test, because app.py does not exist yet. Whether a full roster exists for each dataset is unknown until the solver is built.
 - Next: commit, push and merge this branch. Then answer the open questions from session 1, because the validator, solver and baseline depend on them.
+
+## Session 4 — Open questions answered
+- Done: the owner decided all open questions from session 1; docs/SPEC.md updated (sections 1–3, 5–9 and 11). No code changed, so tests were not run.
+- Decided:
+  - `min_hours` is soft: 200 EUR penalty per hour below the minimum. `max_hours` stays hard.
+  - No upper limit on staff per hour; over-staffing is only reported.
+  - An hour without a supervisor costs 300 EUR (was 1000). A missing staff-hour stays at 1000 EUR.
+  - Rest rule is 11 h in both modes.
+  - Baseline: after covering demand, it also tries to fill contract minimums.
+  - Comparison: wages and each kind of shortfall on separate rows; % saving for wages only, and only when the shortfalls are equal.
+- Known mismatch: data/make_datasets.py still writes `penalty_sup_cents = 100000` and has no `penalty_min_hours_cents`.
+- Next: (1) small fix: set `penalty_sup_cents = 30000`, add `penalty_min_hours_cents = 20000`, regenerate the datasets, run the tests. (2) Next feature: shiftsolver/validate.py, so the solver has a referee from day one.
+- Open question: the baseline ignores the supervisor rule (C2). Should it also try to put a supervisor in every open hour? Decide before building baseline.py (SPEC section 11).

@@ -17,7 +17,8 @@ meets coverage and labor rules, in two modes:
 **In scope (v0.1)**
 - One week (7 days × 24 hours), 1-hour time slots.
 - Shifts chosen from a fixed list of templates (overnight shifts allowed).
-- Soft coverage and soft supervisor rule (penalties), hard labor rules.
+- Soft coverage, soft supervisor rule and soft weekly minimum hours (penalties); the other labor
+  rules are hard.
 - A single interchangeable role, plus a "supervisor" flag.
 
 **Out of scope (v0.1)**
@@ -42,7 +43,9 @@ meets coverage and labor rules, in two modes:
 | `w_e` | hourly wage of employee `e`, in integer cents |
 | `R` | minimum rest between shifts, hours (default 11) |
 | `OFF` | minimum days off per week (default 2) |
-| `P_cov`, `P_sup` | penalties in cents (default 100 000 = 1000 € each) |
+| `P_cov` | penalty per missing staff-hour, in cents (default 100 000 = 1000 €) |
+| `P_sup` | penalty per hour without a supervisor, in cents (default 30 000 = 300 €) |
+| `P_min` | penalty per hour below an employee's `min_hours`, in cents (default 20 000 = 200 €) |
 
 **Time wraps.** Slot indices are taken mod 168, so a Sunday 22:00–06:00 shift covers Monday
 00:00–06:00 of the same week. This assumes the week repeats (a standard cyclic roster).
@@ -69,10 +72,15 @@ Each dataset is a folder `data/<name>/` with five files. All data is synthetic.
 | `min_rest_hours` | both | `R` | 11 |
 | `min_days_off` | both | `OFF` | 2 |
 | `penalty_short_cents` | both | `P_cov` | 100000 |
-| `penalty_sup_cents` | both | `P_sup` | 100000 |
+| `penalty_sup_cents` | both | `P_sup` | 30000 |
+| `penalty_min_hours_cents` | both | `P_min` | 20000 |
 | `time_limit_sec` | both | solver time limit | 30 |
 
 (`json` is in Python's standard library, so this adds no dependency.)
+
+**Not in the data yet:** the `settings.json` files written by `data/make_datasets.py` still have
+`penalty_sup_cents = 100000` and no `penalty_min_hours_cents`. This is the first task of the next
+code session.
 
 ### 3.2 `demand.csv`
 
@@ -90,8 +98,8 @@ Exactly 168 rows (one per slot). Hours outside café opening hours must have `vo
 |---|---|---|
 | `employee_id` | str | unique, e.g. `S01` (synthetic ids, no real names) |
 | `wage_cents` | int > 0 | cents per paid hour |
-| `min_hours` | int ≥ 0 | weekly minimum |
-| `max_hours` | int ≥ `min_hours` | weekly maximum |
+| `min_hours` | int ≥ 0 | weekly minimum (soft, see C6) |
+| `max_hours` | int ≥ `min_hours` | weekly maximum (hard, see C6) |
 | `is_supervisor` | 0/1 | 1 = counts toward the supervisor rule |
 
 ### 3.4 `availability.csv`
@@ -179,6 +187,7 @@ Other checkpoints (from the same formulas): λ = 10 → 5, λ = 30 → 8, λ = 6
 | `x[e,i]` | {0,1} | employee `e` works shift instance `i = (d,s)` |
 | `short[t]` | integer ≥ 0 | missing staff in slot `t` |
 | `supshort[t]` | {0,1} | slot `t` has `need_t > 0` but no supervisor on duty |
+| `minshort[e]` | integer ≥ 0 | hours employee `e` is below `min_hours_e` |
 
 Derived: `worked[e,d] = Σ_s x[e,(d,s)]` (0 or 1 by C4).
 
@@ -192,6 +201,7 @@ independently of the solver (CLAUDE.md rule: every constraint gets a validator c
 ### C1 — Coverage (soft)
 **Words.** In every hour, people on shift plus the shortfall must reach the requirement. Being
 short is allowed but penalised in the objective; being over-staffed is allowed and only costs wages.
+There is no upper limit on staff per hour; extra people are shown in the coverage table (section 8).
 ```
 Σ_{e∈E} Σ_{i : t ∈ cover(i)} x[e,i]  +  short[t]  ≥  need_t        ∀ t ∈ T
 ```
@@ -238,14 +248,18 @@ shift on Tuesday (gap 8 h) but not with a 14–22 shift on Tuesday (gap 16 h).
 last shift → first shift of next week, +168); each must be ≥ R.
 **Test.** Evening shift followed by morning shift is rejected; evening followed by evening is allowed.
 
-### C6 — Weekly hours (hard)
+### C6 — Weekly hours (maximum hard, minimum soft)
+**Words.** Nobody works more than their maximum. Everybody should reach their minimum; every hour
+below it is allowed but penalised, so one person with little availability cannot block the whole roster.
 ```
-min_hours_e  ≤  Σ_{i=(d,s)} len_s · x[e,i]  ≤  max_hours_e        ∀ e ∈ E
+Σ_{i=(d,s)} len_s · x[e,i]  ≤  max_hours_e                        ∀ e ∈ E     (hard)
+Σ_{i=(d,s)} len_s · x[e,i]  +  minshort[e]  ≥  min_hours_e        ∀ e ∈ E     (soft)
 ```
-Hard on purpose: contracts are not optional. If availability makes `min_hours` impossible the model
-is infeasible and the app must say which rule blocks it (see section 11, open question 1).
-**Validator V6.** Sum paid hours per employee and compare with the bounds.
-**Test.** `max_hours = 8` → at most one 8-hour shift.
+With the minimum soft, an empty roster satisfies every hard rule, so a valid input is never infeasible.
+**Validator V6.** Sum paid hours per employee. Above `max_hours` → fail. Below `min_hours` → not a
+failure; report `minshort_e = max(0, min_hours_e − hours_e)`.
+**Tests.** `max_hours = 8` → at most one 8-hour shift. `min_hours = 24` but available on only 2 days
+with 8-hour shifts → a roster is returned with 16 hours and `minshort = 8`.
 
 ### C7 — Minimum days off (hard)
 ```
@@ -267,22 +281,37 @@ Minimise total cost in integer cents (CP-SAT needs integers):
 min   Σ_{e∈E} Σ_{i=(d,s)} w_e · len_s · x[e,i]          (wages)
     + P_cov · Σ_{t∈T} short[t]                          (understaffing penalty)
     + P_sup · Σ_{t∈T} supshort[t]                       (missing-supervisor penalty)
+    + P_min · Σ_{e∈E} minshort[e]                       (hours-below-minimum penalty)
 ```
 
-Because the default penalties (1000 €) are far above any hourly wage (≈ 15–25 €), the solver first
-removes shortfalls and only then saves wages. The weights are settings, so the owner can explore the
-trade-off ("what does one hour of missing coverage cost me?").
+**Priorities.** Hour for hour: customers (1000 €), then supervisor (300 €), then contract minimum
+(200 €). These are weights, not a strict order: four hours without a supervisor (1200 €) weigh more
+than one missing staff-hour (1000 €).
+
+**Why these sizes.** The most expensive single shift in the sample data costs 192 € (8 h × 24 €). Every
+penalty is above that, so the solver never leaves a gap just to save the wage of one extra shift.
+Check this again if wages or shift lengths grow (12 h × 24 € = 288 € is already above `P_min`).
+
+The weights are settings, so the owner can explore the trade-off ("what does one hour of missing
+coverage cost me?"). Penalties are points that express priority, not real money.
 
 ---
 
 ## 8. Outputs
 
 1. **Roster table**: `employee_id, day, shift_id, start, end, paid_hours`.
-2. **Hourly coverage table**: `t, need, scheduled, short, supervisors_on_duty`.
-3. **KPIs**: total cost, wage cost, penalty cost, total short staff-hours, % of required hours fully
-   covered, hours per employee, solver status (`OPTIMAL / FEASIBLE / INFEASIBLE`), solve time.
-4. **Validator report**: pass/fail per check V0–V7, with violating rows listed.
-5. **Baseline comparison**: greedy cost vs solver cost and the % saving.
+2. **Hourly coverage table**: `t, need, scheduled, short, over, supervisors_on_duty`, where
+   `over = max(0, scheduled − need)`.
+3. **KPIs**: total cost, wage cost, penalty cost, total short staff-hours, total over-staffed hours,
+   hours without a supervisor, hours below contract minimum, % of required hours fully covered, hours
+   per employee, solver status (`OPTIMAL / FEASIBLE / INFEASIBLE`; `INFEASIBLE` would mean a bug, see
+   C6), solve time.
+4. **Validator report**: pass/fail for the hard rules (V0, V3–V5, V6 maximum, V7) with violating rows
+   listed; amounts for the soft rules (V1, V2, V6 minimum).
+5. **Baseline comparison**: greedy vs solver on separate rows: wages, missing staff-hours, hours
+   without a supervisor, hours below contract minimum. A % saving is shown for wages only, and only
+   when both rosters have the same three shortfall numbers. The total including penalties is not
+   shown here, because penalties are not real money and would make the saving look misleading.
 6. **Plotly heatmap**: need vs scheduled per day × hour; shortfalls highlighted.
 7. **Excel export** (openpyxl): roster, coverage, KPIs on separate sheets.
 
@@ -296,10 +325,20 @@ It never returns a roster that `validate.py` rejects; the tests assert this on e
 
 A greedy algorithm for comparison, deliberately simple:
 
+"Allowed" below means the assignment breaks no hard rule (C3, C4, C5, C6 maximum, C7).
+
+**Step 1: cover demand**
 1. Walk through slots in time order; find the first slot with `short > 0`.
-2. Among (employee, template) options covering that slot that pass C3–C7, pick the cheapest per
+2. Among allowed (employee, template) options covering that slot, pick the cheapest per
    newly covered needed hour; assign it.
-3. Repeat until no feasible assignment reduces the shortfall.
+3. Repeat until no allowed assignment reduces the shortfall.
+
+**Step 2: fill contract minimums**
+4. Go through employees still below `min_hours`, in `employee_id` order. Give each the allowed shift
+   that is cheapest per missing contract hour filled; repeat until the minimum is reached or no
+   allowed shift is left.
+
+Without step 2 the baseline would ignore contracts, and the comparison would be unfair.
 
 The baseline may be worse or leave more shortfall; it is checked by the same validator.
 
@@ -345,7 +384,7 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
 
 ---
 
-## 11. Assumptions and open questions
+## 11. Assumptions and decisions
 
 **Assumptions (chosen by me, easy to change)**
 - Overnight shifts allowed; the week is cyclic (Sunday night wraps to Monday).
@@ -353,12 +392,19 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
 - A "work day" is the day a shift starts; availability applies to the start day only, so a night
   shift's spill-over past midnight is not blocked by next-day unavailability.
 - Supervisors count toward headcount.
-- Money in integer cents; default penalty 1000 € per missing staff-hour and per missing-supervisor hour.
+- Money in integer cents.
 - Max-consecutive-days rule left out: with ≥ 2 days off in a 7-day week it is implied.
 
-**Open questions for you**
-1. Should `min_hours` be hard (current) or soft? Hard can make a whole dataset infeasible when
-   availability is tight.
-2. Should there be an upper bound on staff per hour (a café with 8 people at a quiet hour is unrealistic)?
-3. Is a missing supervisor as bad as a missing agent (same 1000 € penalty), or less?
-4. Should `cafe_small` and `callcenter` use the same rest rule (11 h), or should cafés allow shorter rest?
+**Decisions by the owner (session 4)**
+1. `min_hours` is soft, with a penalty of 200 € per missing hour (C6, section 7).
+2. No upper limit on staff per hour; over-staffing is only reported (C1, section 8).
+3. An hour without a supervisor costs 300 €, less than a missing staff-hour at 1000 € (section 7).
+4. The rest rule is 11 h in both modes. It stays a setting per dataset (C5, section 3.1).
+5. The baseline also tries to fill contract minimums after covering demand (section 9).
+6. Solver and baseline are compared on separate rows, not on one total (section 8).
+
+**Open question (decide before building `baseline.py`)**
+- The baseline ignores the supervisor rule (C2). It picks the cheapest person, and supervisors have the
+  highest wages, so it may leave many hours without one. Should it also try to put a supervisor in
+  every open hour? If not, the shortfall numbers will rarely match and the wage % saving will rarely
+  be shown.
