@@ -19,3 +19,10 @@
 - Kavram (üretici script): 15 dosyayı elle yazmak yerine tarifini yazdık. Bir sayı değişirse tarifi düzeltip script'i yeniden çalıştırırız; aynı tarif hep aynı dosyaları verir.
 - Kavram (kapasite): Herkesin `max_hours` toplamı ihtiyaçtan azsa (200 < 237) hiçbir plan tüm saatleri dolduramaz. `cafe_stress` bu durumu bilerek yaratıyor.
 - Test sorusu: "Toplam kapasite ihtiyaçtan fazla olsa bile bazı saatler neden yine de boş kalabilir?"
+
+## Oturum 4 — Açık soruların kararları
+- Ne değişti: Altı açık soruya karar verdik ve `docs/SPEC.md` dosyasına işledik; kod değişmedi.
+- Kavram (kesin ve esnek kural): Kesin kural asla çiğnenmez (11 saat dinlenme). Esnek kural çiğnenebilir ama ceza puanı yazar (minimum saat); böylece tek kişi bütün planı kilitlemez.
+- Kavram (ceza büyüklüğü): Cezalar önceliği anlatır: eksik kişi 1000, sorumlusuz saat 300, eksik sözleşme saati 200. Ceza, sorunu düzeltmenin maaşından küçükse program sorunu düzeltmek yerine cezayı seçer.
+- Kavram (baseline): Solver'ın ne kadar iyi olduğunu görmek için yanına koyduğumuz basit yöntem. İkisi aynı hedefler için uğraşmazsa karşılaştırma adil olmaz.
+- Test sorusu: "Bir çalışanın 1 saatlik eksiğini kapatmak 45 € maaş tutuyor. Ceza 20 € olursa program ne yapar, 200 € olursa ne yapar, neden?"
