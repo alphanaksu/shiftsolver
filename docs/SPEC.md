@@ -1,6 +1,6 @@
 # ShiftSolver — Specification (v0.1)
 
-Status: `requirements.py` (section 4), `model.py` (sections 5–8), `validate.py` (section 6) and the sample datasets (section 10) are built; the other modules are design only. Every module (`requirements.py`, `model.py`, `validate.py`,
+Status: `loader.py` (section 3), `requirements.py` (section 4), `model.py` (sections 5–8), `validate.py` (section 6) and the sample datasets (section 10) are built; the other modules are design only. Every module (`requirements.py`, `model.py`, `validate.py`,
 `loader.py`, `baseline.py`, `app.py`) is built from this document. If code and spec disagree, fix one of them
 on purpose, never silently.
 
@@ -58,25 +58,27 @@ Each dataset is a folder `data/<name>/` with five files. All data is synthetic.
 
 ### 3.1 `settings.json`
 
-| Key | Mode | Meaning | Default |
-|---|---|---|---|
-| `mode` | both | `"cafe"` or `"callcenter"` | required |
-| `open_start`, `open_end` | cafe | opening hours, e.g. 7 and 19 (closed hours need 0) | 0, 24 |
-| `customers_per_staff_hour` | cafe | productivity, `p` | 20 |
-| `min_staff_open` | cafe | minimum staff while open, `m` | 2 |
-| `aht_sec` | callcenter | average handle time | 300 |
-| `sl_target` | callcenter | service level target | 0.80 |
-| `sl_seconds` | callcenter | answer-within threshold `T_sl` | 20 |
-| `max_occupancy` | callcenter | cap on agent busy fraction | 0.85 |
-| `shrinkage` | callcenter | fraction of paid time not on the phones | 0.30 |
-| `min_rest_hours` | both | `R` | 11 |
-| `min_days_off` | both | `OFF` | 2 |
-| `penalty_short_cents` | both | `P_cov` | 100000 |
-| `penalty_sup_cents` | both | `P_sup` | 30000 |
-| `penalty_min_hours_cents` | both | `P_min` | 20000 |
-| `time_limit_sec` | both | solver time limit | 30 |
+| Key | Mode | Meaning | Default | Allowed |
+|---|---|---|---|---|
+| `mode` | both | `"cafe"` or `"callcenter"` | required | |
+| `open_start`, `open_end` | cafe | opening hours, e.g. 7 and 19 (closed hours need 0) | 0, 24 | int, `0 ≤ open_start < open_end ≤ 24` |
+| `customers_per_staff_hour` | cafe | productivity, `p` | 20 | > 0 |
+| `min_staff_open` | cafe | minimum staff while open, `m` | 2 | int ≥ 0 |
+| `aht_sec` | callcenter | average handle time | 300 | > 0 |
+| `sl_target` | callcenter | service level target | 0.80 | ≥ 0 and < 1 |
+| `sl_seconds` | callcenter | answer-within threshold `T_sl` | 20 | ≥ 0 |
+| `max_occupancy` | callcenter | cap on agent busy fraction | 0.85 | > 0 and ≤ 1 |
+| `shrinkage` | callcenter | fraction of paid time not on the phones | 0.30 | ≥ 0 and < 1 |
+| `min_rest_hours` | both | `R` | 11 | int 0..156 |
+| `min_days_off` | both | `OFF` | 2 | int 0..7 |
+| `penalty_short_cents` | both | `P_cov` | 100000 | int ≥ 0 |
+| `penalty_sup_cents` | both | `P_sup` | 30000 | int ≥ 0 |
+| `penalty_min_hours_cents` | both | `P_min` | 20000 | int ≥ 0 |
+| `time_limit_sec` | both | solver time limit | 30 | > 0 |
 
-(`json` is in Python's standard library, so this adds no dependency.)
+156 is the most rest a 12-hour shift can have, because the week repeats after 168 hours.
+Settings of the other mode are ignored. (`json` is in Python's standard library, so this adds no
+dependency.)
 
 ### 3.2 `demand.csv`
 
@@ -86,7 +88,7 @@ Each dataset is a folder `data/<name>/` with five files. All data is synthetic.
 | `hour` | int 0..23 | |
 | `volume` | number ≥ 0 | café: customers in that hour; call center: calls in that hour |
 
-Exactly 168 rows (one per slot). Hours outside café opening hours must have `volume = 0`.
+Exactly 168 rows (one per slot), in any order. Hours outside café opening hours must have `volume = 0`.
 
 ### 3.3 `staff.csv`
 
@@ -105,9 +107,9 @@ Exactly 168 rows (one per slot). Hours outside café opening hours must have `vo
 | `employee_id` | str | must exist in `staff.csv` |
 | `day` | int 0..6 | |
 | `earliest_start` | int 0..23 | |
-| `latest_end` | int 1..48 | values above 24 mean spill into the next day (30 = 06:00 next day) |
+| `latest_end` | int 1..48, > `earliest_start` | values above 24 mean spill into the next day (30 = 06:00 next day) |
 
-A day with **no row means unavailable** that day.
+A day with **no row means unavailable** that day. At most one row per person per day.
 
 ### 3.5 `shifts.csv`
 
@@ -119,12 +121,25 @@ A day with **no row means unavailable** that day.
 
 ### 3.6 Input validation (before solving)
 
-Will be a separate module, `shiftsolver/loader.py`, which also reads the five files (section 11).
+`shiftsolver/loader.py` reads the five files, checks them and returns `(inputs, warnings)`. `inputs`
+fits `solve(**inputs)` and `validate(roster, **inputs)`.
 
-Fail with a readable message if: demand has ≠ 168 rows or duplicates; any id in availability is
-unknown; `min_hours > max_hours`; a template runs longer than 12 h; café demand is positive
-while closed. **Warn** (do not fail) if total `max_hours` of all staff is below total `need_t`
-(guaranteed understaffing) or if no supervisor exists.
+**Fail** (`InputError`) if a rule in sections 3.1 to 3.5 is broken, for example: demand has ≠ 168 rows
+or duplicates; any id in availability is unknown; `min_hours > max_hours`; a template runs longer than
+12 h; café demand is positive while closed; a person has two availability rows for one day; a window
+ends before it starts; a file or column is missing; a table has no rows; a value is empty or is text
+where a number is expected; a CSV uses `;` instead of `,`.
+
+**Warn** (do not fail) if total `max_hours` of all staff is below total `need_t` (guaranteed
+understaffing), if no supervisor exists, or if `settings.json` has an unknown name (probably a typing
+mistake, so the default is used instead).
+
+**Messages** are in plain Turkish. File, column and setting names stay as they are in the files, for
+example `min_hours`. All problems are collected and shown together. Each names the file, the row as
+Excel shows it (the header is row 1) and the problem. A check that needs a broken value or an unreadable
+file is skipped until that is fixed, so a broken value is reported once. A wrong id is reported for
+every row that uses it. Extra columns and empty rows are ignored, but a row with more values than the
+header fails, because `37,5` would be read as 37.
 
 ---
 
@@ -430,6 +445,19 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
    `shiftsolver/loader.py`, built as its own feature after `model.py`.
 10. The same input gives the same roster, even though this makes the solver slower (section 8).
 11. If time runs out before any roster is found, the solver gives a clear error (section 8).
+
+**Decisions by the owner (session 7)**
+12. The loader shows all problems together instead of stopping at the first one (section 3.6).
+13. Two availability rows for the same person and day, or a window that ends before it starts, are
+    errors. Without this check the person would silently get fewer hours (section 3.4).
+14. An unknown name in `settings.json` gives a warning, not an error (section 3.6).
+15. CSV files with `;` are not read automatically; the message explains the problem (section 3.6).
+16. The errors and warnings of the loader are in Turkish. Names in the files, code and comments stay
+    in English (section 3.6).
+
+**Open question (decide before building `app.py`)**
+- `requirements.py`, `model.py` and `validate.py` have English messages, but the loader's are in Turkish.
+  How should the app show the English ones, for example the validator report, on a Turkish screen?
 
 **Open question (decide before building `baseline.py`)**
 - The baseline ignores the supervisor rule (C2). It picks the cheapest person, and supervisors have the

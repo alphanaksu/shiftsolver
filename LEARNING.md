@@ -40,3 +40,10 @@
 - Kavram (maaş ve ceza): Maaş gerçekten ödenir, ceza yalnızca solver'a önceliği anlatan puandır. Bu yüzden ikisini ayrı yazıyoruz: `cafe_stress` için 3330 € maaş, 48800 ceza puanı.
 - Kavram (OPTIMAL ve FEASIBLE): OPTIMAL "daha düşük Z veren plan yok, kanıtladım" demek. FEASIBLE "kurallara uyan bir plan buldum ama en iyisi mi bilmiyorum, süre bitti" demek.
 - Test sorusu: "`cafe_stress` için sonuç OPTIMAL ama 44 saat eksik kişi var. Plan hem en iyi hem eksik nasıl olabilir?"
+
+## Oturum 7 — Loader (veri okuyucu)
+- Ne değişti: `shiftsolver/loader.py` bir veri klasöründeki beş dosyayı okuyor, kontrol ediyor ve solver'a hazır veriyor; 91 yeni test var.
+- Kavram (girdi kontrolü): Solver gelen veriye güvenir. Yanlış veri çoğu zaman hata vermez, sessizce yanlış plan çıkarır; bu yüzden veriyi kapıda kontrol ederiz.
+- Kavram (hata ve uyarı): Veri kullanılamıyorsa hata verip dururuz. Veri geçerli ama sonuç kötü olacaksa (kapasite 200, ihtiyaç 237) uyarıp devam ederiz.
+- Kavram (metin ve sayı): CSV'den her şey yazı olarak gelir. Bilgisayar için "8" yazısı ile 8 sayısı farklıdır; loader yazıyı sayıya çevirir.
+- Test sorusu: "Bir çalışanın pazartesi satırında başlangıç 22, bitiş 6 yazıyor. Loader bunu yakalamasaydı program çöker miydi? Planda ne görürdük?"

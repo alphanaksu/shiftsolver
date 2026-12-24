@@ -2,10 +2,10 @@
 
 import pytest
 
+from shiftsolver.loader import load
 from shiftsolver.model import solve
-from shiftsolver.requirements import staff_requirements
 from shiftsolver.validate import validate
-from test_datasets import DATASETS, read_rows, read_settings
+from test_datasets import DATA_FOLDER, DATASETS
 
 MON, TUE, WED, THU, FRI, SAT, SUN = range(7)
 
@@ -250,33 +250,10 @@ def test_c7_nobody_works_six_days():
 # --- Sample datasets (SPEC section 10) ---
 
 
-def read_inputs(dataset):
-    """Return the inputs for solve(). A loader module will replace this later."""
-
-    def numbers(table):
-        return [
-            {
-                column: value if column.endswith("_id") else int(value)
-                for column, value in row.items()
-            }
-            for row in read_rows(dataset, table)
-        ]
-
-    settings = read_settings(dataset)
-    volumes = [float(row["volume"]) for row in read_rows(dataset, "demand")]
-    return {
-        "staff": numbers("staff"),
-        "availability": numbers("availability"),
-        "shifts": numbers("shifts"),
-        "need": staff_requirements(volumes, settings),
-        "settings": settings,
-    }
-
-
 @pytest.fixture(scope="module", params=DATASETS)
 def solved(request):
     """Solve each dataset once and share the result between the tests below."""
-    inputs = read_inputs(request.param)
+    inputs, _ = load(DATA_FOLDER / request.param)
     solution, report = solve_and_check(**inputs)
     return request.param, inputs, solution, report
 
@@ -310,8 +287,9 @@ def test_need_must_cover_the_whole_week():
 
 
 def test_no_time_to_find_a_roster_is_a_clear_error():
+    inputs, _ = load(DATA_FOLDER / "callcenter")
     with pytest.raises(RuntimeError, match="higher time_limit_sec"):
-        solve(**read_inputs("callcenter") | {"settings": SETTINGS | {"time_limit_sec": 0}})
+        solve(**inputs | {"settings": SETTINGS | {"time_limit_sec": 0}})
 
 
 def test_person_without_any_availability_gets_no_shifts():
