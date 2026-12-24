@@ -47,3 +47,9 @@
 - Kavram (hata ve uyarı): Veri kullanılamıyorsa hata verip dururuz. Veri geçerli ama sonuç kötü olacaksa (kapasite 200, ihtiyaç 237) uyarıp devam ederiz.
 - Kavram (metin ve sayı): CSV'den her şey yazı olarak gelir. Bilgisayar için "8" yazısı ile 8 sayısı farklıdır; loader yazıyı sayıya çevirir.
 - Test sorusu: "Bir çalışanın pazartesi satırında başlangıç 22, bitiş 6 yazıyor. Loader bunu yakalamasaydı program çöker miydi? Planda ne görürdük?"
+
+## Oturum 8 — Baseline tarifi
+- Ne değişti: Baseline artık önce sorumluları yazacak, sonra boş saatleri dolduracak, en son sözleşme saatlerini tamamlayacak. Tarif `docs/SPEC.md` 9. bölümde; kod değişmedi.
+- Kavram (açgözlü yöntem, greedy): Her adımda o an en iyi görüneni seçer ve geri dönüp düzeltmez. Hızlıdır, ama erken yaptığı bir seçim sonraki saatleri boş bırakabilir.
+- Kavram (taslakla denemek): Hangi sıranın iyi olduğunu tahmin etmek yerine atılacak küçük bir kodla ölçtük. Deneme, eski yüzde kuralının örnek verilerde hiç çalışmayacağını da gösterdi.
+- Test sorusu: "Bir plan ötekinden %10 ucuz ama 20 saat daha fazla eksiği var. Buna neden 'tasarruf' demiyoruz?"

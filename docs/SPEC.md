@@ -329,8 +329,9 @@ coverage cost me?"). Penalties are points that express priority, not real money.
    listed; amounts for the soft rules (V1, V2, V6 minimum).
 5. **Baseline comparison**: greedy vs solver on separate rows: wages, missing staff-hours, hours
    without a supervisor, hours below contract minimum. A % saving is shown for wages only, and only
-   when both rosters have the same three shortfall numbers. The total including penalties is not
-   shown here, because penalties are not real money and would make the saving look misleading.
+   when the solver's wages are lower and none of its three shortfall numbers is higher than the
+   baseline's. Otherwise "cheaper" could simply mean "left more gaps". The total including penalties is
+   not shown here, because penalties are not real money and would make the saving look misleading.
 6. **Plotly heatmap**: need vs scheduled per day × hour; shortfalls highlighted.
 7. **Excel export** (openpyxl): roster, coverage, KPIs on separate sheets.
 
@@ -353,18 +354,30 @@ A greedy algorithm for comparison, deliberately simple:
 
 "Allowed" below means the assignment breaks no hard rule (C3, C4, C5, C6 maximum, C7).
 
-**Step 1: cover demand**
-1. Walk through slots in time order; find the first slot with `short > 0`.
-2. Among allowed (employee, template) options covering that slot, pick the cheapest per
-   newly covered needed hour; assign it.
-3. Repeat until no allowed assignment reduces the shortfall.
+**Step 1: place supervisors**
+1. Walk through slots in time order; find the first slot with `need_t > 0` and no supervisor.
+2. Among allowed options of supervisors covering that slot, pick the cheapest per hour that newly gets
+   a supervisor; assign it. If there is no such option, leave the slot and go on.
+3. Repeat until every such slot has a supervisor or has been left.
 
-**Step 2: fill contract minimums**
-4. Go through employees still below `min_hours`, in `employee_id` order. Give each the allowed shift
+**Step 2: cover demand**
+4. Walk through slots in time order; find the first slot with `short > 0`. Supervisors from step 1
+   already count toward the headcount.
+5. Among allowed (employee, template) options covering that slot, pick the cheapest per
+   newly covered needed hour; assign it. If there is no such option, leave the slot and go on.
+6. Repeat until no allowed assignment reduces the shortfall.
+
+**Step 3: fill contract minimums**
+7. Go through employees still below `min_hours`, in `employee_id` order. Give each the allowed shift
    that is cheapest per missing contract hour filled; repeat until the minimum is reached or no
    allowed shift is left.
 
-Without step 2 the baseline would ignore contracts, and the comparison would be unfair.
+Without steps 1 and 3 the baseline would ignore supervisors and contracts, and the comparison would be
+unfair.
+
+**Why supervisors come first.** They also count as staff, so their hours are not wasted. When demand is
+covered first, supervisors are added on top of full hours and cost extra wages. The price is that a
+roster can have more missing staff-hours, as a draft showed for `cafe_small`.
 
 The baseline may be worse or leave more shortfall; it is checked by the same validator.
 
@@ -455,12 +468,12 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
 16. The errors and warnings of the loader are in Turkish. Names in the files, code and comments stay
     in English (section 3.6).
 
+**Decisions by the owner (session 8)**
+17. The baseline also tries to put a supervisor in every open hour, and does this before covering
+    demand (section 9).
+18. The wage % saving is shown when the solver's wages are lower and none of its shortfalls is higher
+    than the baseline's. The old rule, equal shortfalls, would never apply to the sample data (section 8).
+
 **Open question (decide before building `app.py`)**
 - `requirements.py`, `model.py` and `validate.py` have English messages, but the loader's are in Turkish.
   How should the app show the English ones, for example the validator report, on a Turkish screen?
-
-**Open question (decide before building `baseline.py`)**
-- The baseline ignores the supervisor rule (C2). It picks the cheapest person, and supervisors have the
-  highest wages, so it may leave many hours without one. Should it also try to put a supervisor in
-  every open hour? If not, the shortfall numbers will rarely match and the wage % saving will rarely
-  be shown.

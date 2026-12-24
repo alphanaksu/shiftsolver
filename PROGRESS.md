@@ -80,3 +80,22 @@
 - Next: commit, push and merge this branch. Then shiftsolver/baseline.py (SPEC section 9).
 - Open question before app.py: the messages of requirements.py, model.py and validate.py are in English. How should they be shown on a Turkish screen? (SPEC section 11)
 - Open question before baseline.py: should the baseline also try to put a supervisor in every open hour? (SPEC section 11)
+
+## Session 8 — Baseline recipe
+- Done: the owner answered the open question about the baseline; docs/SPEC.md sections 8, 9 and 11 updated. No code changed, so tests were not run.
+- Decided:
+  - The baseline has three steps: place supervisors, cover demand, fill contract minimums.
+  - The wage % saving is shown when the solver's wages are lower and none of its shortfalls is higher than the baseline's (before: only when the shortfalls were equal).
+- Tried once with a throwaway draft, not part of the repo. All rosters passed validate.py; nobody was below their contract minimum. The final baseline.py may differ a little, for example in how it breaks ties.
+
+  | Dataset | Order | Wages (EUR) | Missing staff-hours | Hours without supervisor |
+  |---|---|---|---|---|
+  | cafe_small | supervisors first (chosen) | 3637 | 22 | 8 |
+  | cafe_small | demand first | 4060 | 8 | 8 |
+  | callcenter | supervisors first (chosen) | 24272 | 56 | 0 |
+  | callcenter | demand first | 24800 | 68 | 24 |
+  | cafe_stress | supervisors first (chosen) | 2959 | 81 | 24 |
+  | cafe_stress | demand first | 3156 | 86 | 24 |
+
+- Next: build shiftsolver/baseline.py on this branch (`feature/baseline`).
+- Open question before app.py: how to show the English messages of requirements.py, model.py and validate.py on a Turkish screen? (SPEC section 11)
