@@ -33,3 +33,16 @@
 - Known mismatch: data/make_datasets.py still writes `penalty_sup_cents = 100000` and has no `penalty_min_hours_cents`.
 - Next: (1) small fix: set `penalty_sup_cents = 30000`, add `penalty_min_hours_cents = 20000`, regenerate the datasets, run the tests. (2) Next feature: shiftsolver/validate.py, so the solver has a referee from day one.
 - Open question: the baseline ignores the supervisor rule (C2). Should it also try to put a supervisor in every open hour? Decide before building baseline.py (SPEC section 11).
+
+## Session 5 — Validator
+- Done: small fix in its own commit: `penalty_sup_cents = 30000`, `penalty_min_hours_cents = 20000`, datasets regenerated (only the `settings.json` files changed).
+- Done: shiftsolver/validate.py checks a roster against V0–V7 without any solver code; 32 new tests, 114 in total, all passing.
+- Also checked once, not part of the repo: 9000 random rosters gave the same result as the SPEC formulas; 21 deliberate bugs in validate.py were all caught by the tests.
+- Decided:
+  - A roster row whose `start`, `end` or `paid_hours` differs from the shift list fails V0.
+  - `day` outside 0–6 also fails V0. Rows that fail V0 are left out of the other checks; a duplicate counts once.
+- `end` of a night shift is written as 30 for 06:00 the next day, as in availability.csv.
+- Not checked: the app smoke test, because app.py does not exist yet.
+- Next: commit, push and merge this branch. Then the solver, shiftsolver/model.py (needs OR-Tools, a new dependency to approve).
+- Open question before model.py: which file reads the CSVs and does the input checks of SPEC section 3.6?
+- Open question before baseline.py: should the baseline also try to put a supervisor in every open hour? (SPEC section 11)
