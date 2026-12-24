@@ -1,7 +1,7 @@
 # ShiftSolver — Specification (v0.1)
 
-Status: `requirements.py` (section 4), `validate.py` (section 6) and the sample datasets (section 10) are built; the other modules are design only. Every module (`requirements.py`, `model.py`, `validate.py`,
-`baseline.py`, `app.py`) is built from this document. If code and spec disagree, fix one of them
+Status: `requirements.py` (section 4), `model.py` (sections 5–8), `validate.py` (section 6) and the sample datasets (section 10) are built; the other modules are design only. Every module (`requirements.py`, `model.py`, `validate.py`,
+`loader.py`, `baseline.py`, `app.py`) is built from this document. If code and spec disagree, fix one of them
 on purpose, never silently.
 
 ---
@@ -118,6 +118,8 @@ A day with **no row means unavailable** that day.
 | `length_hours` | int 1..12 | paid hours (breaks are not modeled) |
 
 ### 3.6 Input validation (before solving)
+
+Will be a separate module, `shiftsolver/loader.py`, which also reads the five files (section 11).
 
 Fail with a readable message if: demand has ≠ 168 rows or duplicates; any id in availability is
 unknown; `min_hours > max_hours`; a template runs longer than 12 h; café demand is positive
@@ -321,6 +323,13 @@ coverage cost me?"). Penalties are points that express priority, not real money.
 (time limit from settings, fixed random seed for reproducibility) and returns the roster plus status.
 It never returns a roster that `validate.py` rejects; the tests assert this on every dataset.
 
+- **Costs** are returned in four separate numbers: wages and the three penalties.
+- **Same input, same roster.** Many rosters can share the lowest cost, and a seed alone is not enough
+  when several searches race each other. The solver therefore takes turns between a fixed number of
+  searches (`interleave_search`). This is slower, but repeatable, unless the time limit stops it.
+- **No roster in time.** If the time limit ends before any roster is found, `model.py` raises an error
+  that says to raise `time_limit_sec`. It never returns an empty roster to hide this.
+
 ---
 
 ## 9. Baseline heuristic (`baseline.py`)
@@ -364,6 +373,7 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
   the open hours require ≈ 14 supervisor shifts a week and each person can work at most 5.
 - Availability: mostly full days 07–19; `S06` only after 14:00 on weekdays (student).
 - **Expectation:** full coverage, zero penalty. Tests solver optimum ≤ baseline.
+- **Solver result (session 6):** as expected. Proven optimal, wages 3668 €, no shortfall of any kind.
 
 ### 10.2 `callcenter`
 - Mode `callcenter`, open 24/7, AHT 300 s, SL 80/20, occupancy ≤ 85 %, shrinkage 30 %.
@@ -376,6 +386,8 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
   Six leads are needed because 24/7 supervision is ≈ 21 eight-hour shifts and each lead works ≤ 5.
 - Availability: mostly full (window 0–48); part-timers unavailable weekdays before 16:00.
 - **Expectation:** tight but feasible; night shifts exercise the wrap-around rest rule.
+- **Solver result (session 6):** as expected. Proven optimal, wages 23 272 €, no shortfall of any kind;
+  1304 paid hours for a need of 1296.
 
 ### 10.3 `cafe_stress` (understaffed café, tests the soft path)
 - `cafe_small` with demand × 1.25 (not rounded, so 37.5 customers is possible; the minimum crew `m = 2` stays) and only 6 staff: remove `S03`
@@ -383,6 +395,10 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
   → need ≈ 237 staff-hours vs capacity ≈ 200; only 2 supervisors (≤ 10 shifts) for 14 needed.
 - **Expectation:** `short > 0`, `supshort > 0`, positive penalty cost, solver still returns a roster that
   passes the validator, with shortfalls concentrated in the lunch peaks.
+- **Solver result (session 6):** proven optimal, wages 3330 €, 44 missing staff-hours, 16 hours without a
+  supervisor. **Differs from the expectation:** 12:00 and 13:00 are the two worst hours (10 each), but
+  together they are only 20 of the 44; 09:00–12:00 has 16. Every missing hour has the same penalty, so
+  the model has no reason to prefer one hour over another.
 
 ---
 
@@ -409,9 +425,11 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
 7. A roster row whose `start`, `end` or `paid_hours` differs from the shift list fails V0 (section 6).
 8. Rows that fail V0 are left out of the other checks; a duplicate counts once (section 6).
 
-**Open question (decide before building `model.py`)**
-- No module is named for reading the five input files and for the input checks in section 3.6. `model.py` and
-  `validate.py` both take inputs that are already read. Where should this code live?
+**Decisions by the owner (session 6)**
+9. Reading the five input files and the checks of section 3.6 go into a separate small module,
+   `shiftsolver/loader.py`, built as its own feature after `model.py`.
+10. The same input gives the same roster, even though this makes the solver slower (section 8).
+11. If time runs out before any roster is found, the solver gives a clear error (section 8).
 
 **Open question (decide before building `baseline.py`)**
 - The baseline ignores the supervisor rule (C2). It picks the cheapest person, and supervisors have the
