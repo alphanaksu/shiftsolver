@@ -46,3 +46,21 @@
 - Next: commit, push and merge this branch. Then the solver, shiftsolver/model.py (needs OR-Tools, a new dependency to approve).
 - Open question before model.py: which file reads the CSVs and does the input checks of SPEC section 3.6?
 - Open question before baseline.py: should the baseline also try to put a supervisor in every open hour? (SPEC section 11)
+
+## Session 6 — Solver
+- Done: shiftsolver/model.py finds the cheapest roster with CP-SAT (C1–C7, wages and three penalties reported separately); 32 new tests, 146 in total, all passing in about 11 seconds.
+- Done: OR-Tools installed and pinned (`ortools==9.15.6755`, works with Python 3.14). It also brings numpy and pandas.
+- Results, all proven optimal and accepted by validate.py:
+  - cafe_small: 3668 EUR wages, no shortfall, 1.3 s.
+  - callcenter: 23272 EUR wages, no shortfall, 2.0 s (it did not reach the time limit).
+  - cafe_stress: 3330 EUR wages, 44 missing staff-hours, 16 hours without a supervisor, 1.2 s.
+- Differs from the SPEC: in cafe_stress the shortfalls are not concentrated in the lunch peaks (12:00 and 13:00 have 20 of the 44). Data and tests were not changed; the result is noted in SPEC section 10.3.
+- Also checked once, not part of the repo: 18211 tiny random problems gave the same lowest cost as trying every possible roster; 23 deliberate bugs in model.py were all caught by the tests (2 of them only after adding tests).
+- Decided:
+  - Files are read and checked in a separate module, `shiftsolver/loader.py`, as its own feature.
+  - The same input gives the same roster (slower search mode). If the time limit stops the search, rosters may still differ.
+  - No roster found in time gives a clear error.
+- Until the loader exists, tests/test_model.py reads the datasets with a small helper, `read_inputs`.
+- Not checked: the app smoke test, because app.py does not exist yet.
+- Next: commit, push and merge this branch. Then shiftsolver/loader.py (SPEC section 3.6).
+- Open question before baseline.py: should the baseline also try to put a supervisor in every open hour? (SPEC section 11)

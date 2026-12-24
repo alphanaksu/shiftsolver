@@ -33,3 +33,10 @@
 - Kavram (geçti/kaldı ve miktar): Kesin kural bozulursa plan kalır. Esnek kuralda ise sadece ne kadar eksik olduğu yazılır; 24 yerine 16 saat çalışan kişi "8 saat eksik" çıkar, plan yine geçer.
 - Kavram (sınır testi): Hatalar en çok tam sınırda çıkar. Bu yüzden tam 11 saat dinlenmeyi (geçer) ve 10 saati (kalır) ayrı ayrı denedik.
 - Test sorusu: "Solver zaten kurallara uyacak şekilde yazılacaksa ayrıca bir hakeme neden ihtiyacımız var?"
+
+## Oturum 6 — Solver
+- Ne değişti: `shiftsolver/model.py` en ucuz haftalık planı buluyor; 32 yeni test var. OR-Tools kütüphanesi kuruldu ve sürümü sabitlendi.
+- Kavram (model): Derslerdeki "min Z" ile aynı. Karar değişkeni "bu kişi bu vardiyada çalışıyor mu?" (1 veya 0), Z ise maaşlar + cezalar.
+- Kavram (maaş ve ceza): Maaş gerçekten ödenir, ceza yalnızca solver'a önceliği anlatan puandır. Bu yüzden ikisini ayrı yazıyoruz: `cafe_stress` için 3330 € maaş, 48800 ceza puanı.
+- Kavram (OPTIMAL ve FEASIBLE): OPTIMAL "daha düşük Z veren plan yok, kanıtladım" demek. FEASIBLE "kurallara uyan bir plan buldum ama en iyisi mi bilmiyorum, süre bitti" demek.
+- Test sorusu: "`cafe_stress` için sonuç OPTIMAL ama 44 saat eksik kişi var. Plan hem en iyi hem eksik nasıl olabilir?"
