@@ -134,3 +134,24 @@
 - Not checked: the app smoke test, because app.py does not exist yet.
 - Next: commit, push and merge this branch. Then a small comparison module (separate rows, and the rule for showing the wage % saving). After that app.py.
 - Open question before app.py: how to show the English messages of requirements.py, model.py and validate.py on a Turkish screen? (SPEC section 11)
+
+## Session 10 — Comparison
+- Done: shiftsolver/compare.py puts the solver's roster next to the baseline's: wages, missing staff-hours, hours without a supervisor and hours below contract minimum, each as its own number. 24 new tests, 311 in total, all passing. No new dependency; the other modules did not change.
+- `compare(baseline, solution, **inputs)` takes the two finished results, so nothing is solved twice. `wage_saving_percent` is a number, or `None` when there is no saving to show.
+- Results, the same as in session 9; nobody is below their contract minimum:
+
+  | Dataset | Baseline: wages (EUR) / missing staff-hours / hours without supervisor | Solver: the same | Wage saving |
+  |---|---|---|---|
+  | cafe_small | 3677 / 13 / 0 | 3668 / 0 / 0 | 0.2 % |
+  | callcenter | 23680 / 0 / 0 | 23272 / 0 / 0 | 1.7 % |
+  | cafe_stress | 2959 / 81 / 24 | 3330 / 44 / 16 | not shown, the solver pays more |
+
+- Also checked once, not part of the repo: 22 deliberate bugs in compare.py were all caught by the tests.
+- Decided:
+  - Shortfalls are counted by validate.py for both rosters. A roster that breaks a hard rule gives an error and is not compared.
+  - The saving is not rounded in compare.py; the number of decimals is decided with app.py.
+- Not checked: the app smoke test, because app.py does not exist yet.
+- Next: commit, push and merge this branch. Then app.py, the Streamlit screen.
+- Open questions before app.py:
+  - How to show the English messages of requirements.py, model.py, validate.py and now compare.py on a Turkish screen? (SPEC section 11)
+  - New dependencies to approve: Streamlit and Plotly, and openpyxl for the Excel export.

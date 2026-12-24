@@ -1,7 +1,7 @@
 # ShiftSolver — Specification (v0.1)
 
-Status: `loader.py` (section 3), `requirements.py` (section 4), `model.py` (sections 5–8), `validate.py` (section 6), `baseline.py` (section 9) and the sample datasets (section 10) are built; the other modules are design only. Every module (`requirements.py`, `model.py`, `validate.py`,
-`loader.py`, `baseline.py`, `app.py`) is built from this document. If code and spec disagree, fix one of them
+Status: `loader.py` (section 3), `requirements.py` (section 4), `model.py` (sections 5–8), `validate.py` (section 6), `baseline.py` (section 9), `compare.py` (section 8 item 5) and the sample datasets (section 10) are built; `app.py` is design only. Every module (`requirements.py`, `model.py`, `validate.py`,
+`loader.py`, `baseline.py`, `compare.py`, `app.py`) is built from this document. If code and spec disagree, fix one of them
 on purpose, never silently.
 
 ---
@@ -327,11 +327,13 @@ coverage cost me?"). Penalties are points that express priority, not real money.
    C6), solve time.
 4. **Validator report**: pass/fail for the hard rules (V0, V3–V5, V6 maximum, V7) with violating rows
    listed; amounts for the soft rules (V1, V2, V6 minimum).
-5. **Baseline comparison**: greedy vs solver on separate rows: wages, missing staff-hours, hours
+5. **Baseline comparison** (`compare.py`): greedy vs solver on separate rows: wages, missing staff-hours, hours
    without a supervisor, hours below contract minimum. A % saving is shown for wages only, and only
    when the solver's wages are lower and none of its three shortfall numbers is higher than the
    baseline's. Otherwise "cheaper" could simply mean "left more gaps". The total including penalties is
    not shown here, because penalties are not real money and would make the saving look misleading.
+   Equal wages give no %. The shortfalls of both rosters are counted by `validate.py`; a roster that
+   breaks a hard rule is an error and is not compared. The % is returned without rounding.
 6. **Plotly heatmap**: need vs scheduled per day × hour; shortfalls highlighted.
 7. **Excel export** (openpyxl): roster, coverage, KPIs on separate sheets.
 
@@ -502,6 +504,11 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
 20. The comparison of section 8 item 5 is its own small feature, built after `baseline.py` and before
     `app.py`. It does not go into `app.py`, which is UI only.
 
+**Decisions by the owner (session 10)**
+21. A roster that breaks a hard rule is not compared; `compare.py` gives an error (section 8).
+22. The % saving is not rounded in `compare.py`. How many decimals to show is decided with `app.py`
+    (section 8).
+
 **Open question (decide before building `app.py`)**
-- `requirements.py`, `model.py` and `validate.py` have English messages, but the loader's are in Turkish.
-  How should the app show the English ones, for example the validator report, on a Turkish screen?
+- `requirements.py`, `model.py`, `validate.py` and `compare.py` have English messages, but the loader's
+  are in Turkish. How should the app show the English ones, for example the validator report, on a Turkish screen?

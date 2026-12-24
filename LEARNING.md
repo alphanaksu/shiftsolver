@@ -60,3 +60,9 @@
 - Kavram (adil rakip): Solver'ı zayıf bir baseline ile karşılaştırırsak olduğundan iyi görünür. Makul bir baseline'a karşı bulunan %1,7 tasarruf, zayıf bir baseline'a karşı bulunan %4'ten daha inandırıcıdır.
 - Kavram (bilerek hata koymak): Testlerin işe yaradığını anlamak için koda 43 küçük hata koyduk. Kaçan hatalar, hangi testin eksik olduğunu gösterdi.
 - Test sorusu: "Baseline her adımda en ucuz seçeneği alıyor. Buna rağmen haftanın toplamı neden solver'dan pahalı çıkabiliyor?"
+
+## Oturum 10 — Karşılaştırma
+- Ne değişti: `shiftsolver/compare.py` solver'ın ve baseline'ın planını yan yana koyuyor ve uygunsa maaş tasarrufunu yüzde olarak veriyor; 24 yeni test var.
+- Kavram (adil ölçüm): İki planın eksiklerini de aynı hakem sayar. Herkes kendi eksiğini kendisi saysaydı, farkın plandan mı yoksa sayma yönteminden mi geldiğini bilemezdik.
+- Kavram (`None`): "Gösterilecek değer yok" demek, 0 ile aynı şey değil. %0 yazsaydık "ölçtük, fark yok" anlamına gelirdi; oysa `cafe_stress` için söylediğimiz "bu iki plan yüzdeyle kıyaslanmaz".
+- Test sorusu: "`cafe_stress` için solver 371 € fazla ödüyor ve yüzde göstermiyoruz. Bu, solver'ın planı daha kötü demek mi? Neden?"

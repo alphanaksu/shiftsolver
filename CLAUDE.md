@@ -23,6 +23,7 @@ Deployed on Streamlit Community Cloud from the main branch.
 - shiftsolver/model.py: CP-SAT model
 - shiftsolver/validate.py: checks a roster against every rule, independent of the solver
 - shiftsolver/baseline.py: greedy heuristic for comparison
+- shiftsolver/compare.py: solver vs baseline side by side, and the wage saving
 - data/: synthetic sample CSVs    tests/: pytest
 
 ## Rules
