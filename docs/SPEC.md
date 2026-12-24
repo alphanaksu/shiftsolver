@@ -1,6 +1,6 @@
 # ShiftSolver — Specification (v0.1)
 
-Status: design only, no code yet. Every later module (`requirements.py`, `model.py`, `validate.py`,
+Status: `requirements.py` (section 4) is built; the other modules are design only. Every module (`requirements.py`, `model.py`, `validate.py`,
 `baseline.py`, `app.py`) is built from this document. If code and spec disagree, fix one of them
 on purpose, never silently.
 
@@ -163,6 +163,12 @@ need_t   = ceil( N* / (1 − shrinkage) )           (and need_t = 0 if λ = 0)
 - N\* = 14, so `need = ceil(14 / 0.70) = 20`.
 
 Other checkpoints (from the same formulas): λ = 10 → 5, λ = 30 → 8, λ = 60 → 12, λ = 156 → 25.
+
+**Implementation notes.**
+- Before every `ceil`, the value is rounded to 9 decimals. Otherwise floating-point noise adds a
+  person: λ = 200 gives N\* = 21, and 21 / 0.70 is computed as 30.000000000000004 → 31 instead of 30.
+- `ErlangC` is computed with the equivalent Erlang B recursion, because `A^N / N!` overflows for
+  large teams.
 
 ---
 
