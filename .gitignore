@@ -1,0 +1,12 @@
+# Virtual environment (packages, recreated from requirements.txt)
+.venv/
+
+# Files Python and pytest generate
+__pycache__/
+.pytest_cache/
+
+# macOS
+.DS_Store
+
+# Personal Claude Code settings
+.claude/settings.local.json
