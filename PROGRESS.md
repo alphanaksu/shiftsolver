@@ -64,3 +64,19 @@
 - Not checked: the app smoke test, because app.py does not exist yet.
 - Next: commit, push and merge this branch. Then shiftsolver/loader.py (SPEC section 3.6).
 - Open question before baseline.py: should the baseline also try to put a supervisor in every open hour? (SPEC section 11)
+
+## Session 7 — Loader
+- Done: shiftsolver/loader.py reads a dataset folder, checks it and returns `(inputs, warnings)`; 91 new tests, 237 in total, all passing in about 10 seconds. No new dependency.
+- Done: tests/test_model.py uses the loader; the helper `read_inputs` is gone. requirements.py, model.py and validate.py did not change.
+- Results: all three datasets load without errors, and the solver gives the same wages and shortfalls as in session 6. Only cafe_stress warns (200 hours of capacity, 237 needed).
+- Also checked once, not part of the repo: 55000 randomly damaged files. One crashed the loader (a number with 400 digits); fixed and tested, then no crash in the last 25000. Of 34 deliberate bugs in loader.py the tests caught 33; a test was added for the last one.
+- Decided:
+  - All problems are shown together, with the file and the row number that Excel shows.
+  - Two availability rows for one person and day, or a window that ends before it starts, are errors.
+  - An unknown setting name only gives a warning. Files with `;` get a clear message but are not read.
+  - The loader's errors and warnings are in Turkish. File, column and setting names, code and comments stay in English.
+- Limit: a decimal comma (`37,5`) is noticed by the extra value it creates. If the file has an extra named column after `volume`, the 5 lands there and is not noticed.
+- Not checked: the app smoke test, because app.py does not exist yet.
+- Next: commit, push and merge this branch. Then shiftsolver/baseline.py (SPEC section 9).
+- Open question before app.py: the messages of requirements.py, model.py and validate.py are in English. How should they be shown on a Turkish screen? (SPEC section 11)
+- Open question before baseline.py: should the baseline also try to put a supervisor in every open hour? (SPEC section 11)

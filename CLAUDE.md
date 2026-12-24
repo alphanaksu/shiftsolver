@@ -19,6 +19,7 @@ Deployed on Streamlit Community Cloud from the main branch.
 ## Layout
 - app.py: Streamlit UI only, no model logic
 - shiftsolver/requirements.py: demand -> staff needed (incl. Erlang C)
+- shiftsolver/loader.py: reads one dataset folder and checks it before solving
 - shiftsolver/model.py: CP-SAT model
 - shiftsolver/validate.py: checks a roster against every rule, independent of the solver
 - shiftsolver/baseline.py: greedy heuristic for comparison
