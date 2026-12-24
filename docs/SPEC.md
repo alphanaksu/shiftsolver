@@ -1,6 +1,6 @@
 # ShiftSolver — Specification (v0.1)
 
-Status: `loader.py` (section 3), `requirements.py` (section 4), `model.py` (sections 5–8), `validate.py` (section 6) and the sample datasets (section 10) are built; the other modules are design only. Every module (`requirements.py`, `model.py`, `validate.py`,
+Status: `loader.py` (section 3), `requirements.py` (section 4), `model.py` (sections 5–8), `validate.py` (section 6), `baseline.py` (section 9) and the sample datasets (section 10) are built; the other modules are design only. Every module (`requirements.py`, `model.py`, `validate.py`,
 `loader.py`, `baseline.py`, `app.py`) is built from this document. If code and spec disagree, fix one of them
 on purpose, never silently.
 
@@ -329,8 +329,9 @@ coverage cost me?"). Penalties are points that express priority, not real money.
    listed; amounts for the soft rules (V1, V2, V6 minimum).
 5. **Baseline comparison**: greedy vs solver on separate rows: wages, missing staff-hours, hours
    without a supervisor, hours below contract minimum. A % saving is shown for wages only, and only
-   when both rosters have the same three shortfall numbers. The total including penalties is not
-   shown here, because penalties are not real money and would make the saving look misleading.
+   when the solver's wages are lower and none of its three shortfall numbers is higher than the
+   baseline's. Otherwise "cheaper" could simply mean "left more gaps". The total including penalties is
+   not shown here, because penalties are not real money and would make the saving look misleading.
 6. **Plotly heatmap**: need vs scheduled per day × hour; shortfalls highlighted.
 7. **Excel export** (openpyxl): roster, coverage, KPIs on separate sheets.
 
@@ -349,22 +350,49 @@ It never returns a roster that `validate.py` rejects; the tests assert this on e
 
 ## 9. Baseline heuristic (`baseline.py`)
 
-A greedy algorithm for comparison, deliberately simple:
+A greedy algorithm for comparison, deliberately simple. `build_baseline` takes the same inputs as
+`solve` and returns the roster, the wages and the three penalties as separate numbers. It uses no
+OR-Tools.
 
 "Allowed" below means the assignment breaks no hard rule (C3, C4, C5, C6 maximum, C7).
 
-**Step 1: cover demand**
-1. Walk through slots in time order; find the first slot with `short > 0`.
-2. Among allowed (employee, template) options covering that slot, pick the cheapest per
-   newly covered needed hour; assign it.
-3. Repeat until no allowed assignment reduces the shortfall.
+**Step 1: place supervisors**
+1. Walk through slots in time order; find the first slot with `need_t > 0` and no supervisor.
+2. Among allowed options of supervisors covering that slot, pick the cheapest per hour that newly gets
+   a supervisor; assign it. If there is no such option, leave the slot and go on.
+3. Repeat until every such slot has a supervisor or has been left.
 
-**Step 2: fill contract minimums**
-4. Go through employees still below `min_hours`, in `employee_id` order. Give each the allowed shift
+**Step 2: cover demand**
+4. Walk through slots in time order; find the first slot with `short > 0`. Supervisors from step 1
+   already count toward the headcount.
+5. Among allowed (employee, template) options covering that slot, pick the cheapest per
+   newly covered needed hour; assign it. If there is no such option, leave the slot and go on.
+6. Repeat until no allowed assignment reduces the shortfall.
+
+**Step 3: fill contract minimums**
+7. Go through employees still below `min_hours`, in `employee_id` order. Give each the allowed shift
    that is cheapest per missing contract hour filled; repeat until the minimum is reached or no
    allowed shift is left.
 
-Without step 2 the baseline would ignore contracts, and the comparison would be unfair.
+**Ties.** In every step the lowest wage per useful hour wins. "Useful" is what the step counts: hours
+that newly get a supervisor, newly covered needed hours, or missing contract hours filled. If options
+are equal, the next line decides:
+1. more useful hours
+2. the person with the fewest hours so far
+3. `employee_id`, then day, start hour and `shift_id`
+
+So the same input always gives the same roster, also when the rows of the files are in another order.
+
+**Why the person with the fewest hours.** Choosing by `employee_id` alone fills up one person after
+another, and nobody is left for the end of the week. In `callcenter` that gave 56 missing staff-hours
+instead of 0. A baseline that is weak because of a tie rule would make the solver look better than it is.
+
+Without steps 1 and 3 the baseline would ignore supervisors and contracts, and the comparison would be
+unfair.
+
+**Why supervisors come first.** They also count as staff, so their hours are not wasted. When demand is
+covered first, supervisors are added on top of full hours and cost extra wages. The price is that a
+roster can have more missing staff-hours, as in `cafe_small`: 13 instead of 11.
 
 The baseline may be worse or leave more shortfall; it is checked by the same validator.
 
@@ -389,6 +417,7 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
 - Availability: mostly full days 07–19; `S06` only after 14:00 on weekdays (student).
 - **Expectation:** full coverage, zero penalty. Tests solver optimum ≤ baseline.
 - **Solver result (session 6):** as expected. Proven optimal, wages 3668 €, no shortfall of any kind.
+- **Baseline result (session 9):** wages 3677 €, 13 missing staff-hours, 11 of them on Sunday.
 
 ### 10.2 `callcenter`
 - Mode `callcenter`, open 24/7, AHT 300 s, SL 80/20, occupancy ≤ 85 %, shrinkage 30 %.
@@ -403,6 +432,8 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
 - **Expectation:** tight but feasible; night shifts exercise the wrap-around rest rule.
 - **Solver result (session 6):** as expected. Proven optimal, wages 23 272 €, no shortfall of any kind;
   1304 paid hours for a need of 1296.
+- **Baseline result (session 9):** wages 23 680 €, no shortfall of any kind; 1328 paid hours. The solver's
+  wages are 1.7 % lower.
 
 ### 10.3 `cafe_stress` (understaffed café, tests the soft path)
 - `cafe_small` with demand × 1.25 (not rounded, so 37.5 customers is possible; the minimum crew `m = 2` stays) and only 6 staff: remove `S03`
@@ -414,6 +445,9 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
   supervisor. **Differs from the expectation:** 12:00 and 13:00 are the two worst hours (10 each), but
   together they are only 20 of the 44; 09:00–12:00 has 16. Every missing hour has the same penalty, so
   the model has no reason to prefer one hour over another.
+- **Baseline result (session 9):** wages 2959 €, 81 missing staff-hours (69 of them on Saturday and
+  Sunday), 24 hours without a supervisor. The solver pays 371 € more and closes 37 of the missing
+  staff-hours, so this is not a saving (section 8).
 
 ---
 
@@ -455,12 +489,19 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
 16. The errors and warnings of the loader are in Turkish. Names in the files, code and comments stay
     in English (section 3.6).
 
+**Decisions by the owner (session 8)**
+17. The baseline also tries to put a supervisor in every open hour, and does this before covering
+    demand (section 9).
+18. The wage % saving is shown when the solver's wages are lower and none of its shortfalls is higher
+    than the baseline's. The old rule, equal shortfalls, would hide the saving when the solver
+    is cheaper and also closes more gaps, as in `cafe_small` (section 8).
+
+**Decisions by the owner (session 9)**
+19. If two people cost the same in the baseline, the one with the fewest hours so far gets the shift
+    (section 9).
+20. The comparison of section 8 item 5 is its own small feature, built after `baseline.py` and before
+    `app.py`. It does not go into `app.py`, which is UI only.
+
 **Open question (decide before building `app.py`)**
 - `requirements.py`, `model.py` and `validate.py` have English messages, but the loader's are in Turkish.
   How should the app show the English ones, for example the validator report, on a Turkish screen?
-
-**Open question (decide before building `baseline.py`)**
-- The baseline ignores the supervisor rule (C2). It picks the cheapest person, and supervisors have the
-  highest wages, so it may leave many hours without one. Should it also try to put a supervisor in
-  every open hour? If not, the shortfall numbers will rarely match and the wage % saving will rarely
-  be shown.

@@ -80,3 +80,57 @@
 - Next: commit, push and merge this branch. Then shiftsolver/baseline.py (SPEC section 9).
 - Open question before app.py: the messages of requirements.py, model.py and validate.py are in English. How should they be shown on a Turkish screen? (SPEC section 11)
 - Open question before baseline.py: should the baseline also try to put a supervisor in every open hour? (SPEC section 11)
+
+## Session 8 — Baseline recipe
+- Done: the owner answered the open question about the baseline; docs/SPEC.md sections 8, 9 and 11 updated. No code changed, so tests were not run.
+- Decided:
+  - The baseline has three steps: place supervisors, cover demand, fill contract minimums.
+  - The wage % saving is shown when the solver's wages are lower and none of its shortfalls is higher than the baseline's (before: only when the shortfalls were equal).
+- Tried once with a throwaway draft, not part of the repo. All rosters passed validate.py; nobody was below their contract minimum. The final baseline.py may differ a little, for example in how it breaks ties.
+
+  | Dataset | Order | Wages (EUR) | Missing staff-hours | Hours without supervisor |
+  |---|---|---|---|---|
+  | cafe_small | supervisors first (chosen) | 3637 | 22 | 8 |
+  | cafe_small | demand first | 4060 | 8 | 8 |
+  | callcenter | supervisors first (chosen) | 24272 | 56 | 0 |
+  | callcenter | demand first | 24800 | 68 | 24 |
+  | cafe_stress | supervisors first (chosen) | 2959 | 81 | 24 |
+  | cafe_stress | demand first | 3156 | 86 | 24 |
+
+- Next: build shiftsolver/baseline.py on this branch (`feature/baseline`).
+- Open question before app.py: how to show the English messages of requirements.py, model.py and validate.py on a Turkish screen? (SPEC section 11)
+
+## Session 9 — Baseline
+- Done: shiftsolver/baseline.py builds a roster in the three steps of SPEC section 9, without a solver; 50 new tests, 287 in total, all passing. No new dependency; the other modules did not change.
+- Results, all accepted by validate.py; nobody is below their contract minimum:
+
+  | Dataset | Method | Wages (EUR) | Missing staff-hours | Hours without supervisor |
+  |---|---|---|---|---|
+  | cafe_small | baseline | 3677 | 13 | 0 |
+  | cafe_small | solver | 3668 | 0 | 0 |
+  | callcenter | baseline | 23680 | 0 | 0 |
+  | callcenter | solver | 23272 | 0 | 0 |
+  | cafe_stress | baseline | 2959 | 81 | 24 |
+  | cafe_stress | solver | 3330 | 44 | 16 |
+
+- What this means: in callcenter the solver saves 1.7 % wages. In cafe_small wages are almost equal (0.2 % lower), but the solver closes 13 gaps. In cafe_stress it pays 371 EUR more and closes 37 gaps, so that is not a saving.
+- Differs from the draft of session 8 in cafe_small and callcenter, only because of the new tie rule. With ties broken by `employee_id` the numbers of the draft come out exactly.
+- The order of the steps, measured again with the final code. "Supervisors first" is still better in two of the three datasets:
+
+  | Dataset | Order | Wages (EUR) | Missing staff-hours | Hours without supervisor |
+  |---|---|---|---|---|
+  | cafe_small | supervisors first (chosen) | 3677 | 13 | 0 |
+  | cafe_small | demand first | 4000 | 11 | 12 |
+  | callcenter | supervisors first (chosen) | 23680 | 0 | 0 |
+  | callcenter | demand first | 24768 | 48 | 16 |
+  | cafe_stress | supervisors first (chosen) | 2959 | 81 | 24 |
+  | cafe_stress | demand first | 3216 | 78 | 20 |
+
+- Corrected at the owner's request: the reason given for decision 18 in SPEC section 11 and the same claim in the session 8 note of LEARNING.md. With the final baseline the old rule would apply to callcenter, where both rosters have no shortfall. The decision itself did not change.
+- Also checked once, not part of the repo: 11331 random small problems were accepted by validate.py and gave the same roster as a separately written draft. Of 43 deliberate bugs in baseline.py the tests caught 42 (3 of them only after adding tests); the last one, the order of people in step 3, cannot change the roster.
+- Decided:
+  - If two people cost the same, the one with the fewest hours so far gets the shift.
+  - The comparison of SPEC section 8 item 5 is the next feature, in its own module.
+- Not checked: the app smoke test, because app.py does not exist yet.
+- Next: commit, push and merge this branch. Then a small comparison module (separate rows, and the rule for showing the wage % saving). After that app.py.
+- Open question before app.py: how to show the English messages of requirements.py, model.py and validate.py on a Turkish screen? (SPEC section 11)
