@@ -26,7 +26,8 @@ SHARED_SETTINGS = {
     "min_rest_hours": 11,
     "min_days_off": 2,
     "penalty_short_cents": 100000,
-    "penalty_sup_cents": 100000,
+    "penalty_sup_cents": 30000,
+    "penalty_min_hours_cents": 20000,
     "time_limit_sec": 30,
 }
 

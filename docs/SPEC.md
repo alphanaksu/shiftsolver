@@ -78,10 +78,6 @@ Each dataset is a folder `data/<name>/` with five files. All data is synthetic.
 
 (`json` is in Python's standard library, so this adds no dependency.)
 
-**Not in the data yet:** the `settings.json` files written by `data/make_datasets.py` still have
-`penalty_sup_cents = 100000` and no `penalty_min_hours_cents`. This is the first task of the next
-code session.
-
 ### 3.2 `demand.csv`
 
 | Column | Type | Rule |
