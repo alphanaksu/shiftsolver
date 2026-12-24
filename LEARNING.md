@@ -26,3 +26,10 @@
 - Kavram (ceza büyüklüğü): Cezalar önceliği anlatır: eksik kişi 1000, sorumlusuz saat 300, eksik sözleşme saati 200. Ceza, sorunu düzeltmenin maaşından küçükse program sorunu düzeltmek yerine cezayı seçer.
 - Kavram (baseline): Solver'ın ne kadar iyi olduğunu görmek için yanına koyduğumuz basit yöntem. İkisi aynı hedefler için uğraşmazsa karşılaştırma adil olmaz.
 - Test sorusu: "Bir çalışanın 1 saatlik eksiğini kapatmak 45 € maaş tutuyor. Ceza 20 € olursa program ne yapar, 200 € olursa ne yapar, neden?"
+
+## Oturum 5 — Hakem (validator)
+- Ne değişti: `shiftsolver/validate.py` hazır bir vardiya planını tüm kurallara göre kontrol ediyor; 32 yeni test var. Ceza ayarları da 4. oturumdaki kararlara göre düzeltildi.
+- Kavram (bağımsız kontrol): Hakem, planı yapan kodu hiç kullanmaz. Kullansaydı aynı hatayı ikisi birden yapar, kimse fark etmezdi.
+- Kavram (geçti/kaldı ve miktar): Kesin kural bozulursa plan kalır. Esnek kuralda ise sadece ne kadar eksik olduğu yazılır; 24 yerine 16 saat çalışan kişi "8 saat eksik" çıkar, plan yine geçer.
+- Kavram (sınır testi): Hatalar en çok tam sınırda çıkar. Bu yüzden tam 11 saat dinlenmeyi (geçer) ve 10 saati (kalır) ayrı ayrı denedik.
+- Test sorusu: "Solver zaten kurallara uyacak şekilde yazılacaksa ayrıca bir hakeme neden ihtiyacımız var?"

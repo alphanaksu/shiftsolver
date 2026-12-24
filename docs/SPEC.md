@@ -1,6 +1,6 @@
 # ShiftSolver — Specification (v0.1)
 
-Status: `requirements.py` (section 4) and the sample datasets (section 10) are built; the other modules are design only. Every module (`requirements.py`, `model.py`, `validate.py`,
+Status: `requirements.py` (section 4), `validate.py` (section 6) and the sample datasets (section 10) are built; the other modules are design only. Every module (`requirements.py`, `model.py`, `validate.py`,
 `baseline.py`, `app.py`) is built from this document. If code and spec disagree, fix one of them
 on purpose, never silently.
 
@@ -77,10 +77,6 @@ Each dataset is a folder `data/<name>/` with five files. All data is synthetic.
 | `time_limit_sec` | both | solver time limit | 30 |
 
 (`json` is in Python's standard library, so this adds no dependency.)
-
-**Not in the data yet:** the `settings.json` files written by `data/make_datasets.py` still have
-`penalty_sup_cents = 100000` and no `penalty_min_hours_cents`. This is the first task of the next
-code session.
 
 ### 3.2 `demand.csv`
 
@@ -206,6 +202,7 @@ There is no upper limit on staff per hour; extra people are shown in the coverag
 Σ_{e∈E} Σ_{i : t ∈ cover(i)} x[e,i]  +  short[t]  ≥  need_t        ∀ t ∈ T
 ```
 **Validator V1.** Recount staff per slot from the roster; report `short_t = max(0, need_t − staffed_t)`.
+Someone with two overlapping shifts (which already fails V4 or V5) counts as one person.
 **Test.** Tiny instance with one worker and need 2 in one hour → `short = 1`.
 
 ### C2 — Supervisor present (soft)
@@ -269,7 +266,11 @@ with 8-hour shifts → a roster is returned with 16 hours and `minshort = 8`.
 **Test.** With OFF = 2, nobody works 6 days even if demand exists.
 
 ### Integrity checks (validator V0)
-Each assignment refers to a known employee and template; no duplicate `(e,d,s)` rows.
+Each assignment refers to a known employee and template, and `day` is 0..6; no duplicate `(e,d,s)` rows.
+`start`, `end` and `paid_hours` must match the template (a missing value counts as a mismatch).
+
+A broken row fails V0 and is left out of all other checks, so an unknown employee cannot make an
+empty hour look covered. A duplicate row is counted once.
 
 ---
 
@@ -299,7 +300,8 @@ coverage cost me?"). Penalties are points that express priority, not real money.
 
 ## 8. Outputs
 
-1. **Roster table**: `employee_id, day, shift_id, start, end, paid_hours`.
+1. **Roster table**: `employee_id, day, shift_id, start, end, paid_hours`. `start` is the hour of the day
+   (0..23) and `end = start + paid_hours`, so a night shift 22–06 has `end = 30` (as in section 3.4).
 2. **Hourly coverage table**: `t, need, scheduled, short, over, supervisors_on_duty`, where
    `over = max(0, scheduled − need)`.
 3. **KPIs**: total cost, wage cost, penalty cost, total short staff-hours, total over-staffed hours,
@@ -402,6 +404,14 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
 4. The rest rule is 11 h in both modes. It stays a setting per dataset (C5, section 3.1).
 5. The baseline also tries to fill contract minimums after covering demand (section 9).
 6. Solver and baseline are compared on separate rows, not on one total (section 8).
+
+**Decisions by the owner (session 5)**
+7. A roster row whose `start`, `end` or `paid_hours` differs from the shift list fails V0 (section 6).
+8. Rows that fail V0 are left out of the other checks; a duplicate counts once (section 6).
+
+**Open question (decide before building `model.py`)**
+- No module is named for reading the five input files and for the input checks in section 3.6. `model.py` and
+  `validate.py` both take inputs that are already read. Where should this code live?
 
 **Open question (decide before building `baseline.py`)**
 - The baseline ignores the supervisor rule (C2). It picks the cheapest person, and supervisors have the
