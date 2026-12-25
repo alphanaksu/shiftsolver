@@ -388,13 +388,15 @@ def test_file_with_an_unknown_name_is_reported_and_not_used(monkeypatch, tmp_pat
 
 
 def test_all_problems_in_the_files_are_shown_together():
-    files = sample_files()
+    files = sample_files(penalty_short_cents=10**17)  # far too large for the solver
     files["staff.csv"] = files["staff.csv"].replace("S01,2000,24,40,1", "S01,2000,50,40,1")
     files["demand.csv"] = files["demand.csv"].replace("0,7,30", "0,7,*çok*")
     page = upload(files.items())
     assert lines(page) == [
-        "• demand.csv, satır 9: volume için yazılan '*çok*' geçersiz; 0 veya daha büyük bir "
-        "sayı olmalı",
+        "• settings.json: penalty_short_cents için yazılan 100000000000000000 geçersiz; en az 0, "
+        "en fazla 10000000 olan bir tam sayı olmalı",
+        "• demand.csv, satır 9: volume için yazılan '*çok*' geçersiz; en az 0, en fazla 10000 "
+        "olan bir sayı olmalı",
         "• staff.csv, satır 2: min_hours (50), max_hours (40) değerinden büyük olamaz",
     ]
     assert [box.value for box in page.error] == ["Bu veriyle plan yapılamaz. Şunları düzeltin:"]
@@ -452,22 +454,10 @@ def test_size_limits(people, shifts, fits):
     assert any(message in box.value for box in page.error) == (not fits)
 
 
-@pytest.mark.parametrize(
-    "setting, message",
-    [
-        (
-            {"time_limit_sec": 0.0001},
-            "0.0001 saniyede plan bulunamadı; settings.json dosyasındaki time_limit_sec "
-            "değerini artırın veya daha az vardiya çeşidiyle deneyin.",
-        ),
-        (
-            {"penalty_short_cents": 10**17},
-            "Plan yapılamıyor; dosyalarda çok büyük bir sayı olabilir "
-            "(solver durumu: MODEL_INVALID).",
-        ),
-    ],
-)
-def test_solver_explains_why_there_is_no_plan(setting, message):
-    page = press_button(upload(sample_files(**setting).items()))
-    assert [box.value for box in page.error] == [message]
+def test_solver_explains_why_there_is_no_plan():
+    page = press_button(upload(sample_files(time_limit_sec=0.0001).items()))
+    assert [box.value for box in page.error] == [
+        "0.0001 saniyede plan bulunamadı; settings.json dosyasındaki time_limit_sec değerini "
+        "artırın veya daha az vardiya çeşidiyle deneyin."
+    ]
     assert not page.metric

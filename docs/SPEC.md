@@ -62,19 +62,19 @@ Each dataset is a folder `data/<name>/` with five files. All data is synthetic.
 |---|---|---|---|---|
 | `mode` | both | `"cafe"` or `"callcenter"` | required | |
 | `open_start`, `open_end` | cafe | opening hours, e.g. 7 and 19 (closed hours need 0) | 0, 24 | int, `0 ≤ open_start < open_end ≤ 24` |
-| `customers_per_staff_hour` | cafe | productivity, `p` | 20 | > 0 |
-| `min_staff_open` | cafe | minimum staff while open, `m` | 2 | int ≥ 0 |
-| `aht_sec` | callcenter | average handle time | 300 | > 0 |
+| `customers_per_staff_hour` | cafe | productivity, `p` | 20 | 0.1..1000 |
+| `min_staff_open` | cafe | minimum staff while open, `m` | 2 | int 0..100 |
+| `aht_sec` | callcenter | average handle time | 300 | > 0 and ≤ 3600 |
 | `sl_target` | callcenter | service level target | 0.80 | ≥ 0 and < 1 |
-| `sl_seconds` | callcenter | answer-within threshold `T_sl` | 20 | ≥ 0 |
-| `max_occupancy` | callcenter | cap on agent busy fraction | 0.85 | > 0 and ≤ 1 |
-| `shrinkage` | callcenter | fraction of paid time not on the phones | 0.30 | ≥ 0 and < 1 |
+| `sl_seconds` | callcenter | answer-within threshold `T_sl` | 20 | 0..3600 |
+| `max_occupancy` | callcenter | cap on agent busy fraction | 0.85 | 0.1..1 |
+| `shrinkage` | callcenter | fraction of paid time not on the phones | 0.30 | 0..0.9 |
 | `min_rest_hours` | both | `R` | 11 | int 0..156 |
 | `min_days_off` | both | `OFF` | 2 | int 0..7 |
-| `penalty_short_cents` | both | `P_cov` | 100000 | int ≥ 0 |
-| `penalty_sup_cents` | both | `P_sup` | 30000 | int ≥ 0 |
-| `penalty_min_hours_cents` | both | `P_min` | 20000 | int ≥ 0 |
-| `time_limit_sec` | both | solver time limit | 30 | > 0 |
+| `penalty_short_cents` | both | `P_cov` | 100000 | int 0..10000000 |
+| `penalty_sup_cents` | both | `P_sup` | 30000 | int 0..10000000 |
+| `penalty_min_hours_cents` | both | `P_min` | 20000 | int 0..10000000 |
+| `time_limit_sec` | both | solver time limit | 30 | > 0 and ≤ 3600 |
 
 156 is the most rest a 12-hour shift can have, because the week repeats after 168 hours.
 Settings of the other mode are ignored. (`json` is in Python's standard library, so this adds no
@@ -86,18 +86,20 @@ dependency.)
 |---|---|---|
 | `day` | int 0..6 | 0 = Monday |
 | `hour` | int 0..23 | |
-| `volume` | number ≥ 0 | café: customers in that hour; call center: calls in that hour |
+| `volume` | number 0..10000 | café: customers in that hour; call center: calls in that hour |
 
 Exactly 168 rows (one per slot), in any order. Hours outside café opening hours must have `volume = 0`.
+In a call center, the busiest hour may have at most 500 calls in progress at once on average:
+`volume · aht_sec / 3600 ≤ 500` (section 3.6).
 
 ### 3.3 `staff.csv`
 
 | Column | Type | Rule |
 |---|---|---|
 | `employee_id` | str | unique, e.g. `S01` (synthetic ids, no real names) |
-| `wage_cents` | int > 0 | cents per paid hour |
-| `min_hours` | int ≥ 0 | weekly minimum (soft, see C6) |
-| `max_hours` | int ≥ `min_hours` | weekly maximum (hard, see C6) |
+| `wage_cents` | int 1..100000 | cents per paid hour |
+| `min_hours` | int 0..168 | weekly minimum (soft, see C6) |
+| `max_hours` | int `min_hours`..168 | weekly maximum (hard, see C6) |
 | `is_supervisor` | 0/1 | 1 = counts toward the supervisor rule |
 
 ### 3.4 `availability.csv`
@@ -127,8 +129,8 @@ fits `solve(**inputs)` and `validate(roster, **inputs)`.
 **Fail** (`InputError`) if a rule in sections 3.1 to 3.5 is broken, for example: demand has ≠ 168 rows
 or duplicates; any id in availability is unknown; `min_hours > max_hours`; a template runs longer than
 12 h; café demand is positive while closed; a person has two availability rows for one day; a window
-ends before it starts; a file or column is missing; a table has no rows; a value is empty or is text
-where a number is expected; a CSV uses `;` instead of `,`.
+ends before it starts; a number is above its limit; a file or column is missing; a table has no rows; a
+value is empty or is text where a number is expected; a CSV uses `;` instead of `,`.
 
 **Warn** (do not fail) if total `max_hours` of all staff is below total `need_t` (guaranteed
 understaffing), if no supervisor exists, or if `settings.json` has an unknown name (probably a typing
@@ -140,6 +142,19 @@ Excel shows it (the header is row 1) and the problem. A check that needs a broke
 file is skipped until that is fixed, so a broken value is reported once. A wrong id is reported for
 every row that uses it. Extra columns and empty rows are ignored, but a row with more values than the
 header fails, because `37,5` would be read as 37.
+
+**Upper limits.** The files can come from any visitor, so every number has an upper limit. The limits
+are generous for a real café or call center and only stop absurd numbers. Without them, 10^300 calls per
+hour kept `load` busy without end, because Erlang C counts up one agent at a time (section 4.2), and
+`max_hours` = 10^20 gave a technical error in the solver.
+
+- **Busiest hour.** Limits on the single values are not enough, because the time of Erlang C grows with
+  `volume · aht_sec`. 10000 calls and 3600 seconds are each allowed, but together they took 38 seconds
+  with the strictest targets. So a call center may have at most 500 calls in progress at once. That is
+  6000 calls of 5 minutes in one hour; the sample has 6.5 at once. The slowest allowed week takes about
+  0.6 seconds. Only the busiest hour is reported.
+- **All limits together.** With every value at its limit the total cost is about 1.7 · 10^14 cents. The
+  solver can count up to 9.2 · 10^18, so the limits are also low enough in combination.
 
 ### 3.7 Uploads (`app.py`)
 
@@ -378,7 +393,7 @@ It never returns a roster that `validate.py` rejects; the tests assert this on e
 - **No roster in time.** If the time limit ends before any roster is found, `model.py` raises
   `NoRosterError`, which says to raise `time_limit_sec` or use fewer shift templates. It never returns
   an empty roster to hide this. The same error is raised if the solver refuses the model, for example
-  because a penalty is far too large.
+  because a penalty is far too large. `loader.py` stops such numbers earlier (section 3.6).
 
 ---
 
@@ -552,3 +567,8 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
 26. The wage saving is shown with one decimal (section 8).
 27. The solver runs for at most 60 seconds on the screen, whatever `settings.json` says (section 3.7).
 28. An upload has at most 60 people and 12 shift templates (section 3.7).
+
+**Decisions by the owner (session 12)**
+29. Every number in the input files has an upper limit, generous for a real café or call center. The
+    limits are in the tables of sections 3.1 to 3.5; section 3.6 says why they exist.
+30. The busiest hour of a call center may have at most 500 calls in progress at once (section 3.6).

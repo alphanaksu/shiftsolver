@@ -177,3 +177,17 @@
 - Open questions before the deployment:
   - Is the memory of the free Streamlit server enough for the largest upload (0.5 GB for one visitor)?
   - Streamlit sends usage statistics to its makers by default (`browser.gatherUsageStats`). Should the public app switch this off?
+
+## Session 12 — Number limits
+- Done: every number in the input files has an upper limit in shiftsolver/loader.py, so an absurd value gives a clear Turkish message at once. This closes the limit about absurdly large numbers of session 11.
+- Done: in a call center the busiest hour is checked too. 10000 calls and 3600 seconds are each allowed, but together they took 38 seconds with the strictest targets. The slowest week that is still allowed takes about 0.6 seconds.
+- Also fixed, found while planning: a tiny `customers_per_staff_hour` (10^-310) and a whole number with more than 4300 digits in settings.json gave a technical error.
+- 25 new tests. One case of the screen tests is gone, because the loader now stops that number before the solver sees it. 385 in total, all passing. No new dependency; loader.py is the only module that changed.
+- Results: the three samples give the same numbers as in session 11. All 10 cases that were measured for this fix are refused in less than 0.01 seconds.
+- Also checked once, not part of the repo: about 12500 random datasets with extreme values gave no technical error, and the solver gave a normal result for the 99 that were passed on to it. 48 deliberate bugs in loader.py were all caught by the tests. In a real browser, an upload with three absurd numbers showed the three messages together.
+- Decided:
+  - The limits in SPEC sections 3.1 to 3.3, generous for a real cafe or call center.
+  - At most 500 calls in progress at once in the busiest hour, for example 6000 calls of 5 minutes.
+- Note: the sentence for unexpected errors in app.py still says that a very large number can be the cause. The loader now stops those numbers, so change the sentence when app.py is edited next.
+- Next: commit, push and merge this branch. Then, as planned in session 11, the hourly coverage table with its KPIs and the Plotly heatmap, then the Excel export, then the deployment with a README.
+- Open questions before the deployment: the two of session 11 (memory of the free server, usage statistics).

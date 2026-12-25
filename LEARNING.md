@@ -73,3 +73,10 @@
 - Kavram (oturum hafızası, session state): Streamlit her tıklamada sayfayı baştan çalıştırır. Hazır planı hafızada tutmasaydık solver her tıklamada yeniden başlardı.
 - Kavram (dışarıdan gelen dosya): Yüklenen dosyaya güvenilmez. Adını, boyutunu ve içeriğini kontrol ederiz; 6 KB'lık dosya bile 1 GB bellek harcatabildiği için kişi ve vardiya çeşidi sayısına da sınır koyduk.
 - Test sorusu: "Küçük kafe için plan hazır. Sonra 'Çağrı merkezi'ni seçiyorsun ama düğmeye basmıyorsun. Ekranda eski planı göstermeye devam etseydik ne sorun çıkardı?"
+
+## Oturum 12 — Sayı sınırları
+- Ne değişti: `shiftsolver/loader.py` artık her sayıya bir üst sınır koyuyor. Abartılı bir sayı programı kilitlemek yerine, sorunun hangi dosyada ve satırda olduğunu söyleyen bir mesaj veriyor; 25 yeni test var.
+- Kavram (üst sınır): 10^300 çağrı da "0 veya daha büyük" kuralına uyuyordu. Erlang C kişileri birer birer saydığı için bu hesap hiç bitmiyordu; en kolay çözüm böyle bir veriyi kapıda durdurmak.
+- Kavram (çarpım): Tek tek kabul edilen iki sayı birlikte çok büyük olabilir. 10000 çağrı ve 3600 saniye, aynı anda 10000 görüşme demek; bu yüzden en yoğun saate ayrıca bakıyoruz.
+- Kavram (önce test): Testleri koddan önce yazdık ve 41 tanesinin kaldığını gördük. Baştan geçselerdi, hatayı gerçekten yakaladıklarını bilemezdik.
+- Test sorusu: "Bir çağrı merkezinde en yoğun saatte 4000 çağrı var ve görüşmeler 10 dakika sürüyor (`aht_sec` 600). İki sayı da kendi sınırının altında. Loader bu veriyi kabul eder mi, neden?"
