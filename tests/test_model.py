@@ -3,7 +3,7 @@
 import pytest
 
 from shiftsolver.loader import load
-from shiftsolver.model import solve
+from shiftsolver.model import NoRosterError, solve
 from shiftsolver.validate import validate
 from test_datasets import DATA_FOLDER, DATASETS
 
@@ -288,8 +288,14 @@ def test_need_must_cover_the_whole_week():
 
 def test_no_time_to_find_a_roster_is_a_clear_error():
     inputs, _ = load(DATA_FOLDER / "callcenter")
-    with pytest.raises(RuntimeError, match="higher time_limit_sec"):
+    with pytest.raises(NoRosterError, match="time_limit_sec değerini artırın"):
         solve(**inputs | {"settings": SETTINGS | {"time_limit_sec": 0}})
+
+
+def test_numbers_that_are_too_large_for_the_solver_are_a_clear_error():
+    inputs, _ = load(DATA_FOLDER / "cafe_small")
+    with pytest.raises(NoRosterError, match="çok büyük bir sayı"):
+        solve(**inputs | {"settings": SETTINGS | {"penalty_short_cents": 10**17}})
 
 
 def test_person_without_any_availability_gets_no_shifts():

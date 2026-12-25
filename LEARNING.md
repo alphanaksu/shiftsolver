@@ -66,3 +66,10 @@
 - Kavram (adil ölçüm): İki planın eksiklerini de aynı hakem sayar. Herkes kendi eksiğini kendisi saysaydı, farkın plandan mı yoksa sayma yönteminden mi geldiğini bilemezdik.
 - Kavram (`None`): "Gösterilecek değer yok" demek, 0 ile aynı şey değil. %0 yazsaydık "ölçtük, fark yok" anlamına gelirdi; oysa `cafe_stress` için söylediğimiz "bu iki plan yüzdeyle kıyaslanmaz".
 - Test sorusu: "`cafe_stress` için solver 371 € fazla ödüyor ve yüzde göstermiyoruz. Bu, solver'ın planı daha kötü demek mi? Neden?"
+
+## Oturum 11 — Ekran
+- Ne değişti: `app.py` ile projenin bir ekranı oldu: veri seç, düğmeye bas, planı gör. Kendi dosyalarını da yükleyebiliyorsun; 50 yeni test var.
+- Kavram (arayüz ve mantık ayrı): `app.py` hiçbir şey hesaplamaz, yalnızca öteki modülleri çağırıp sonucu gösterir. Garson gibi: siparişi alır, tabağı getirir, ama yemek yapmaz.
+- Kavram (oturum hafızası, session state): Streamlit her tıklamada sayfayı baştan çalıştırır. Hazır planı hafızada tutmasaydık solver her tıklamada yeniden başlardı.
+- Kavram (dışarıdan gelen dosya): Yüklenen dosyaya güvenilmez. Adını, boyutunu ve içeriğini kontrol ederiz; 6 KB'lık dosya bile 1 GB bellek harcatabildiği için kişi ve vardiya çeşidi sayısına da sınır koyduk.
+- Test sorusu: "Küçük kafe için plan hazır. Sonra 'Çağrı merkezi'ni seçiyorsun ama düğmeye basmıyorsun. Ekranda eski planı göstermeye devam etseydik ne sorun çıkardı?"

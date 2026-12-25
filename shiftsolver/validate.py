@@ -2,6 +2,8 @@
 
 This is the referee. It does not know or care who made the roster, so it can
 catch mistakes in the solver. Never import solver code here.
+
+The violation messages are in Turkish, because app.py shows them.
 """
 
 from dataclasses import dataclass
@@ -99,13 +101,14 @@ def _check_integrity(roster, people, templates):
     for row in roster:
         key = (row["employee_id"], row["day"], row["shift_id"])
         if row["employee_id"] not in people:
-            violations.append(Violation([row], f"unknown employee {row['employee_id']!r}"))
+            violations.append(Violation([row], f"bilinmeyen çalışan: {row['employee_id']!r}"))
         elif row["shift_id"] not in templates:
-            violations.append(Violation([row], f"unknown shift {row['shift_id']!r}"))
+            violations.append(Violation([row], f"bilinmeyen vardiya: {row['shift_id']!r}"))
         elif row["day"] not in range(7):
-            violations.append(Violation([row], f"day must be 0 to 6, got {row['day']!r}"))
+            message = f"day 0 ile 6 arasında olmalı, {row['day']!r} yazılmış"
+            violations.append(Violation([row], message))
         elif key in seen:
-            violations.append(Violation([row], "same row appears more than once"))
+            violations.append(Violation([row], "aynı satır birden fazla kez yazılmış"))
         elif wrong_hours := _compare_hours(row, templates[row["shift_id"]]):
             violations.append(Violation([row], wrong_hours))
         else:
@@ -125,7 +128,7 @@ def _compare_hours(row, template):
         "paid_hours": template["length_hours"],
     }
     return ", ".join(
-        f"{column} is {row.get(column)!r} but the shift list says {value}"
+        f"{column} için {row.get(column)!r} yazılmış, ama vardiya listesinde {value}"
         for column, value in expected.items()
         if row.get(column) != value
     )
@@ -137,14 +140,14 @@ def _check_availability(worked, windows):
     for shift in worked:
         window = windows.get((shift.row["employee_id"], shift.row["day"]))
         if window is None:
-            violations.append(Violation([shift.row], "not available on this day"))
+            violations.append(Violation([shift.row], "çalışan bu gün için uygun değil"))
             continue
 
         midnight = 24 * shift.row["day"]
         start, end = shift.start - midnight, shift.end - midnight
         earliest, latest = window["earliest_start"], window["latest_end"]
         if start < earliest or end > latest:
-            message = f"shift is {start}-{end} but the person is available {earliest}-{latest}"
+            message = f"vardiya {start}-{end}, ama çalışan {earliest}-{latest} arasında uygun"
             violations.append(Violation([shift.row], message))
     return violations
 
@@ -155,7 +158,7 @@ def _check_one_shift_per_day(worked):
     for shift in worked:
         rows_by_day.setdefault(shift.row["day"], []).append(shift.row)
     return [
-        Violation(rows, f"{len(rows)} shifts on one day")
+        Violation(rows, f"aynı gün {len(rows)} vardiya var")
         for rows in rows_by_day.values()
         if len(rows) > 1
     ]
@@ -171,8 +174,8 @@ def _check_rest(worked, min_rest):
         if following is in_order[0]:
             rest += HOURS_PER_WEEK
         if rest < min_rest:
-            found = f"{rest} h rest" if rest >= 0 else f"shifts overlap by {-rest} h"
-            message = f"{found}, minimum rest is {min_rest} h"
+            found = f"{rest} saat dinlenme" if rest >= 0 else f"{-rest} saat çakışma"
+            message = f"{found} var, en az {min_rest} saat dinlenme olmalı"
             violations.append(Violation([current.row, following.row], message))
     return violations
 
@@ -181,7 +184,8 @@ def _check_max_hours(worked, hours, max_hours):
     """V6 (hard part): nobody works more than max_hours."""
     if hours <= max_hours:
         return []
-    return [Violation([shift.row for shift in worked], f"{hours} h, maximum is {max_hours} h")]
+    message = f"{hours} saat çalışıyor, en fazla {max_hours} saat olmalı"
+    return [Violation([shift.row for shift in worked], message)]
 
 
 def _check_days_off(worked, max_working_days):
@@ -189,7 +193,7 @@ def _check_days_off(worked, max_working_days):
     working_days = len({shift.row["day"] for shift in worked})
     if working_days <= max_working_days:
         return []
-    message = f"works {working_days} days, maximum is {max_working_days}"
+    message = f"{working_days} gün çalışıyor, en fazla {max_working_days} gün olmalı"
     return [Violation([shift.row for shift in worked], message)]
 
 
