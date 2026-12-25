@@ -238,3 +238,19 @@
   - openpyxl uses a temporary file for each sheet while it works and deletes it right away; a test checks that nothing is left.
 - Next: commit, push and merge this branch. Then the deployment to Streamlit Community Cloud with a README.
 - Open questions before the deployment: the two of session 11 (memory of the free server, usage statistics).
+
+## Session 15 — README
+- Done: README.md explains the project: what it does, what it can do, the results of the three samples, how to start it, how it works and its limits. Two pictures of the real app are in docs/images/ (55 and 97 KB), both of `cafe_stress`.
+- Done: CLAUDE.md said that the app is deployed, and SPEC section 3.7 spoke of "the public server". Both now say that it is not deployed.
+- The results in the README were calculated again with the current code. They are the same as in session 10.
+- Checked in a fresh copy from GitHub with a new virtual environment: the install commands work, the app starts and makes a plan, and all 490 tests pass (run in three parts at the same time). No code and no dependency changed.
+- Found while checking: at the very first start Streamlit asks for an email address in the terminal and waits. The README says to leave it empty.
+- Python 3.11 is the oldest version that the pinned Streamlit accepts. Only 3.14 was tested.
+- Decided:
+  - The README is in English and says that the app itself is in Turkish.
+  - The deployment is put off for now; it may come later (SPEC section 11, decision 38).
+- Not checked: the start commands on Linux, and how the README looks on GitHub itself.
+- Next: commit, push and merge this branch. After that nothing is planned.
+- Open questions, only if the deployment comes back:
+  - Is the memory of the free Streamlit server enough for the largest upload (0.5 GB for one visitor)?
+  - Should the public app switch off Streamlit's usage statistics (`browser.gatherUsageStats`)?

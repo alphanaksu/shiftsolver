@@ -94,3 +94,9 @@
 - Kavram (yazı mı, komut mu): Excel `=` ile başlayan yazıyı formül sanıp çalıştırır. Yüklenen dosyada birinin adı `=1+1` ise hücreyi "bu yazıdır" diye işaretliyoruz; dışarıdan gelen yazı komut gibi çalışmamalı.
 - Kavram (tek kaynak): Gün adları ve tablo satırları tek yerde duruyor, ekran da Excel de oradan alıyor. İki kopya olsaydı biri değişince öteki eski kalabilirdi.
 - Test sorusu: "İndirdiğin Excel dosyasında 'Haftalık plan' sayfasından bir vardiyayı silersen 'Özet' sayfasındaki toplam maaş değişir mi, neden?"
+
+## Oturum 15 — README
+- Ne değişti: `README.md` projeyi hiç bilmeyen birine anlatıyor: ne yapıyor, nasıl görünüyor, nasıl çalıştırılıyor. Yayına alma ertelendi ve belgelerdeki "yayında" bilgisi düzeltildi.
+- Kavram (temiz kopyada denemek): Kendi bilgisayarında her şey zaten kurulu olduğu için eksik bir adımı fark etmezsin. Komutları boş bir klasörde deneyince Streamlit'in ilk açılışta e-posta sorduğunu gördük.
+- Kavram (denenen ve gereken sürüm): Kullandığımız Streamlit en az Python 3.11 istiyor, biz ise yalnızca 3.14 ile denedik. README ikisini ayrı yazıyor, çünkü denemediğimiz şeye "çalışıyor" diyemeyiz.
+- Test sorusu: "README'de solver'ın `cafe_stress` için 371 € fazla ödediğini de yazdık. Yalnızca %0,2 ve %1,7 tasarrufu yazsaydık okuyan kişi neyi yanlış anlardı?"
