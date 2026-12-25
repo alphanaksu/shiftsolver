@@ -155,3 +155,25 @@
 - Open questions before app.py:
   - How to show the English messages of requirements.py, model.py, validate.py and now compare.py on a Turkish screen? (SPEC section 11)
   - New dependencies to approve: Streamlit and Plotly, and openpyxl for the Excel export.
+
+## Session 11 — Screen
+- Done: app.py, the first version of the Streamlit screen. The visitor picks one of the three samples or uploads their own five files, presses one button, and sees the solver status and time, wages and the three penalties, the roster with day names, the validator report, and the comparison with the baseline.
+- Done: the messages that can reach the screen are now in Turkish, together with their tests: the rule violations of validate.py and the "no roster" errors of model.py. The latter have their own type, `NoRosterError`, so the screen never shows an English error by accident.
+- Done: Streamlit installed and pinned (`streamlit==1.69.0`). Plotly and openpyxl are approved, but not installed yet.
+- 50 new tests, 361 in total, all passing. The page was also checked in a real browser: a sample, uploaded files, damaged files and the width of a phone. The smoke test ran for the first time: the app starts without errors.
+- The numbers on the screen are the same as in session 10: wage saving 0.2 % for cafe_small, 1.7 % for callcenter, not shown for cafe_stress.
+- Also checked once, not part of the repo: 44 deliberate bugs in app.py, model.py and validate.py were all caught by the tests.
+- Measured for the upload limits, on the owner's Mac: the largest allowed upload (60 people, 12 shift templates) was solved to a proven optimum in 31 seconds with 0.5 GB of memory. Without a limit, 40 people with 100 templates took 1 GB and 8 seconds, although the time limit was 1 second.
+- Decided:
+  - Messages a user can see are in Turkish, developer-only messages stay in English.
+  - The first version has the samples and also file upload.
+  - The wage saving is shown with one decimal.
+  - On the screen the solver runs for at most 60 seconds, and an upload has at most 60 people and 12 shift templates.
+- Limits:
+  - Streamlit's own texts, such as "Upload" and "1MB per file", have no language setting and stay in English.
+  - Absurdly large numbers in the files (for example 10^300 calls per hour) can keep `load` busy without end, because the Erlang C calculation counts up one agent at a time. The upload limits do not cover this. Fix it in loader.py before the app is public.
+- Note: inside the Claude Code sandbox the app cannot open a local port ("Operation not permitted"). The preview tool of the Claude app can start it.
+- Next: commit, push and merge this branch. Then the hourly coverage table with its KPIs and the Plotly heatmap, then the Excel export, then the deployment with a README.
+- Open questions before the deployment:
+  - Is the memory of the free Streamlit server enough for the largest upload (0.5 GB for one visitor)?
+  - Streamlit sends usage statistics to its makers by default (`browser.gatherUsageStats`). Should the public app switch this off?

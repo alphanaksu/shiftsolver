@@ -25,6 +25,10 @@ class Solution:
     solve_seconds: float
 
 
+class NoRosterError(RuntimeError):
+    """There is no roster to return. The message is in Turkish, because app.py shows it."""
+
+
 class Option(NamedTuple):
     """One shift that one person could work, and the solver's yes/no decision about it."""
 
@@ -190,12 +194,16 @@ def _run_solver(model, time_limit_sec):
 
     status = solver.solve(model)
     if status == cp_model.UNKNOWN:
-        raise RuntimeError(
-            f"no roster found in {time_limit_sec} seconds; try a higher time_limit_sec"
+        raise NoRosterError(
+            f"{time_limit_sec} saniyede plan bulunamadı; settings.json dosyasındaki "
+            "time_limit_sec değerini artırın veya daha az vardiya çeşidiyle deneyin."
         )
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         # An empty roster breaks no hard rule, so this means a bug or impossible settings.
-        raise RuntimeError(f"no roster is possible (solver status {solver.status_name(status)})")
+        raise NoRosterError(
+            "Plan yapılamıyor; dosyalarda çok büyük bir sayı olabilir "
+            f"(solver durumu: {solver.status_name(status)})."
+        )
     return solver, solver.status_name(status)
 
 

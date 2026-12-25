@@ -108,12 +108,12 @@ def test_empty_roster_breaks_no_hard_rule():
 @pytest.mark.parametrize(
     "change, message",
     [
-        ({"employee_id": "X99"}, "unknown employee 'X99'"),
-        ({"shift_id": "X99"}, "unknown shift 'X99'"),
-        ({"day": 7}, "day must be 0 to 6, got 7"),
-        ({"start": 7}, "start is 7 but the shift list says 8"),
-        ({"end": 17}, "end is 17 but the shift list says 16"),
-        ({"paid_hours": 9}, "paid_hours is 9 but the shift list says 8"),
+        ({"employee_id": "X99"}, "bilinmeyen çalışan: 'X99'"),
+        ({"shift_id": "X99"}, "bilinmeyen vardiya: 'X99'"),
+        ({"day": 7}, "day 0 ile 6 arasında olmalı, 7 yazılmış"),
+        ({"start": 7}, "start için 7 yazılmış, ama vardiya listesinde 8"),
+        ({"end": 17}, "end için 17 yazılmış, ama vardiya listesinde 16"),
+        ({"paid_hours": 9}, "paid_hours için 9 yazılmış, ama vardiya listesinde 8"),
     ],
 )
 def test_v0_broken_row_fails_and_is_left_out(change, message):
@@ -142,6 +142,7 @@ def test_v0_duplicate_row_fails_and_counts_once():
     roster = [row("S01", MON, "DAY"), row("S01", MON, "DAY")]
     report = check(roster, need=need_in([8], people=2))
     assert failed_checks(report) == ["V0"]
+    assert report.violations["V0"] == [([roster[1]], "aynı satır birden fazla kez yazılmış")]
     assert report.short == {8: 1}
 
 
@@ -171,18 +172,21 @@ def test_v2_hours_without_supervisor_are_reported_but_do_not_fail():
 
 
 @pytest.mark.parametrize(
-    "availability",
+    "availability, message",
     [
-        available("S01", days=[TUE]),  # no row for Monday
-        available("S01", earliest_start=9),
-        available("S01", latest_end=15),
+        (available("S01", days=[TUE]), "çalışan bu gün için uygun değil"),  # no Monday row
+        (
+            available("S01", earliest_start=9),
+            "vardiya 8-16, ama çalışan 9-48 arasında uygun",
+        ),
+        (available("S01", latest_end=15), "vardiya 8-16, ama çalışan 0-15 arasında uygun"),
     ],
 )
-def test_v3_shift_outside_the_window_fails(availability):
+def test_v3_shift_outside_the_window_fails(availability, message):
     monday = row("S01", MON, "DAY")
     report = check([monday], availability=availability)
     assert failed_checks(report) == ["V3"]
-    assert report.violations["V3"][0].rows == [monday]
+    assert report.violations["V3"] == [([monday], message)]
 
 
 def test_v3_shift_that_exactly_fits_is_allowed():
@@ -205,13 +209,15 @@ def test_v4_two_shifts_on_one_day_fail():
     roster = [row("S01", MON, "EARLY"), row("S01", MON, "AFTERNOON")]
     report = check(roster)
     assert failed_checks(report) == ["V4"]
-    assert report.violations["V4"][0].rows == roster
+    assert report.violations["V4"] == [(roster, "aynı gün 2 vardiya var")]
 
 
 def test_overlapping_shifts_count_as_one_person():
     roster = [row("S01", MON, "DAY"), row("S01", MON, "LATE_DAY")]
     report = check(roster, need=need_in([10], people=2))
     assert failed_checks(report) == ["V4", "V5"]
+    message = "7 saat çakışma var, en az 11 saat dinlenme olmalı"  # 08-16 and 09-17
+    assert report.violations["V5"] == [(roster, message)]
     assert report.short == {10: 1}
 
 
@@ -222,7 +228,8 @@ def test_v5_evening_then_morning_fails():
     evening, morning = row("S01", MON, "EVENING"), row("S01", TUE, "DAY")
     report = check([morning, evening])  # the order of the rows does not matter
     assert failed_checks(report) == ["V5"]
-    assert report.violations["V5"] == [([evening, morning], "10 h rest, minimum rest is 11 h")]
+    message = "10 saat dinlenme var, en az 11 saat dinlenme olmalı"
+    assert report.violations["V5"] == [([evening, morning], message)]
 
 
 def test_v5_exactly_the_minimum_rest_is_allowed():
@@ -239,7 +246,8 @@ def test_v5_sunday_night_then_monday_morning_fails():
     monday, sunday = row("S01", MON, "DAY"), row("S01", SUN, "NIGHT")
     report = check([monday, sunday])
     assert failed_checks(report) == ["V5"]
-    assert report.violations["V5"] == [([sunday, monday], "2 h rest, minimum rest is 11 h")]
+    message = "2 saat dinlenme var, en az 11 saat dinlenme olmalı"
+    assert report.violations["V5"] == [([sunday, monday], message)]
 
 
 def test_v5_sunday_night_then_monday_night_is_allowed():
@@ -253,7 +261,7 @@ def test_v6_more_than_max_hours_fails():
     roster = [row("A01", MON, "DAY"), row("A01", TUE, "DAY")]
     report = check(roster, staff=[person("A01", max_hours=15)])
     assert failed_checks(report) == ["V6"]
-    assert report.violations["V6"] == [(roster, "16 h, maximum is 15 h")]
+    assert report.violations["V6"] == [(roster, "16 saat çalışıyor, en fazla 15 saat olmalı")]
 
 
 def test_v6_below_min_hours_is_reported_but_does_not_fail():
@@ -271,7 +279,7 @@ def test_v7_six_working_days_fail():
     roster = [row("S01", day, "AFTERNOON") for day in range(6)]
     report = check(roster)
     assert failed_checks(report) == ["V7"]
-    assert report.violations["V7"] == [(roster, "works 6 days, maximum is 5")]
+    assert report.violations["V7"] == [(roster, "6 gün çalışıyor, en fazla 5 gün olmalı")]
 
 
 # --- Inputs ---

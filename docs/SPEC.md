@@ -1,6 +1,6 @@
 # ShiftSolver — Specification (v0.1)
 
-Status: `loader.py` (section 3), `requirements.py` (section 4), `model.py` (sections 5–8), `validate.py` (section 6), `baseline.py` (section 9), `compare.py` (section 8 item 5) and the sample datasets (section 10) are built; `app.py` is design only. Every module (`requirements.py`, `model.py`, `validate.py`,
+Status: `loader.py` (section 3), `requirements.py` (section 4), `model.py` (sections 5–8), `validate.py` (section 6), `baseline.py` (section 9), `compare.py` (section 8 item 5), the sample datasets (section 10) and the first version of `app.py` (section 8) are built. Still to come: the coverage table with its KPIs, the heatmap and the Excel export (section 8 items 2, 3, 6 and 7). Every module (`requirements.py`, `model.py`, `validate.py`,
 `loader.py`, `baseline.py`, `compare.py`, `app.py`) is built from this document. If code and spec disagree, fix one of them
 on purpose, never silently.
 
@@ -140,6 +140,25 @@ Excel shows it (the header is row 1) and the problem. A check that needs a broke
 file is skipped until that is fixed, so a broken value is reported once. A wrong id is reported for
 every row that uses it. Extra columns and empty rows are ignored, but a row with more values than the
 header fails, because `37,5` would be read as 37.
+
+### 3.7 Uploads (`app.py`)
+
+A visitor can choose a sample dataset or upload their own five files.
+
+- **Names.** The files are recognised by their exact names (section 3). Missing files, files that were
+  uploaded twice and files with another name are listed on the screen; the last kind is not used.
+- **Nothing is kept.** `load` reads a folder, so the files are written to a temporary folder that is
+  deleted right after the check. They never go into the repository. The data itself is only in the
+  server's memory while the visitor has the page open.
+- **Personal data.** The page asks visitors to use made-up names and not to upload real personal data.
+- **Limits.** The public server is shared, so an upload may have at most 60 people, 12 shift templates
+  and 1 MB per file. The solver runs for at most 60 seconds; a higher `time_limit_sec` is lowered to 60
+  and the page says so.
+
+**Why a time limit is not enough.** `time_limit_sec` only limits the search, not the building of the
+model, and the number of rest rules (C5) grows with the square of the number of templates. Measured with
+a limit of 1 second: 40 people with 100 templates is only 6 KB of files, but took 8 seconds and 1 GB of
+memory. The largest sample has 40 people and 7 templates.
 
 ---
 
@@ -337,6 +356,17 @@ coverage cost me?"). Penalties are points that express priority, not real money.
 6. **Plotly heatmap**: need vs scheduled per day × hour; shortfalls highlighted.
 7. **Excel export** (openpyxl): roster, coverage, KPIs on separate sheets.
 
+**Screen (`app.py`).** The first version shows items 1, 4 and 5, plus the solver status, the solve time,
+the wages and the three penalties of item 3. Everything we write on the screen is in Turkish. Streamlit's
+own texts, such as "Upload" and "1MB per file", have no language setting and stay in English.
+- The solver starts only when the button is pressed. The plan stays on the screen until other data is
+  chosen; other clicks do not solve again.
+- Penalties are shown as points without a currency: 100000 cents are 1.000 points.
+- The wage saving has one decimal (0.2 % is written as %0,2). A saving that would be rounded to 0.0 is
+  shown as "less than 0.1". Without a saving, a sentence says why there is no percentage.
+- If the roster breaks a hard rule, the violations are listed and there is no comparison.
+- An unexpected error gives one Turkish sentence; the details go to the terminal in English.
+
 **Solver contract.** `model.py` takes the parsed inputs and `need_t`, solves with CP-SAT
 (time limit from settings, fixed random seed for reproducibility) and returns the roster plus status.
 It never returns a roster that `validate.py` rejects; the tests assert this on every dataset.
@@ -345,8 +375,10 @@ It never returns a roster that `validate.py` rejects; the tests assert this on e
 - **Same input, same roster.** Many rosters can share the lowest cost, and a seed alone is not enough
   when several searches race each other. The solver therefore takes turns between a fixed number of
   searches (`interleave_search`). This is slower, but repeatable, unless the time limit stops it.
-- **No roster in time.** If the time limit ends before any roster is found, `model.py` raises an error
-  that says to raise `time_limit_sec`. It never returns an empty roster to hide this.
+- **No roster in time.** If the time limit ends before any roster is found, `model.py` raises
+  `NoRosterError`, which says to raise `time_limit_sec` or use fewer shift templates. It never returns
+  an empty roster to hide this. The same error is raised if the solver refuses the model, for example
+  because a penalty is far too large.
 
 ---
 
@@ -509,6 +541,14 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
 22. The % saving is not rounded in `compare.py`. How many decimals to show is decided with `app.py`
     (section 8).
 
-**Open question (decide before building `app.py`)**
-- `requirements.py`, `model.py`, `validate.py` and `compare.py` have English messages, but the loader's
-  are in Turkish. How should the app show the English ones, for example the validator report, on a Turkish screen?
+**Decisions by the owner (session 11)**
+23. Everything a user can see on the screen is in Turkish; messages that only concern a developer stay in
+    English. So the violations of `validate.py` and the `NoRosterError` of `model.py` are in Turkish. The
+    other errors of `requirements.py`, `model.py`, `validate.py`, `baseline.py` and `compare.py` cannot
+    reach the screen and stay in English (section 8).
+24. Streamlit, Plotly and openpyxl are approved as dependencies. Each one is installed and pinned when it
+    is first used: Streamlit now, Plotly with the heatmap, openpyxl with the Excel export.
+25. The first version of the screen offers the sample datasets and also file upload (section 3.7).
+26. The wage saving is shown with one decimal (section 8).
+27. The solver runs for at most 60 seconds on the screen, whatever `settings.json` says (section 3.7).
+28. An upload has at most 60 people and 12 shift templates (section 3.7).
