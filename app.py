@@ -11,10 +11,12 @@ import logging
 import tempfile
 from pathlib import Path
 
+import plotly.graph_objects as go
 import streamlit as st
 
 from shiftsolver.baseline import build_baseline
 from shiftsolver.compare import compare
+from shiftsolver.coverage import measure_coverage
 from shiftsolver.loader import InputError, load
 from shiftsolver.model import NoRosterError, solve
 from shiftsolver.validate import validate
@@ -36,6 +38,17 @@ MAX_SHIFTS = 12
 MAX_SOLVE_SECONDS = 60
 
 DAYS = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
+SHORT_DAYS = ("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")  # they also fit on a phone
+
+# The kinds of hours in the week table: name, colour on a light page, colour on a dark page.
+# Colour-blind people can also tell the orange ones from the rest, and those have a ▼ as well.
+HOUR_KINDS = (
+    ("Fazla", "#9dc8f7", "#1757ac"),
+    ("Tam", "#efefef", "#383838"),
+    ("1 eksik", "#c75000", "#be4c00"),
+    ("2 eksik", "#963a00", "#ff996c"),
+    ("3+ eksik", "#672600", "#fedcce"),
+)
 
 # The hard rules of the validator report. The numbers come from settings.json.
 HARD_RULES = {
@@ -60,7 +73,7 @@ def main():
     except Exception:
         # The details only help a developer, so they go to the terminal and not to the screen.
         logging.exception("Unexpected error")
-        st.error("Beklenmeyen bir sorun oldu. Dosyalardaki çok büyük bir sayı buna yol açabilir.")
+        st.error("Beklenmeyen bir sorun oldu. Sayfayı yenileyip yeniden deneyin.")
 
 
 def show_page():
@@ -72,7 +85,9 @@ def show_page():
 
     plan = st.session_state.get("plan")
     if plan and plan["inputs"] == inputs:  # a plan for other data is not shown
-        show_summary(plan["solution"])
+        show_summary(plan["solution"], plan["coverage"])
+        if plan["coverage"]:
+            show_coverage(plan["coverage"])
         show_roster(plan["solution"].roster)
         show_report(plan["report"], inputs["settings"])
         if plan["comparison"]:
@@ -155,7 +170,7 @@ def limit_solve_time(settings):
 
 
 def make_plan(inputs):
-    """Run the solver, the validator and the comparison. Returns None if there is no plan."""
+    """Run the solver, check its roster and measure it. Returns None if there is no plan."""
     with st.spinner("Solver en iyi planı arıyor..."):
         try:
             solution = solve(**inputs)
@@ -163,10 +178,17 @@ def make_plan(inputs):
             st.error(str(error))
             return None
         report = validate(solution.roster, **inputs)
-        comparison = None
-        if report.passed:  # a roster that breaks a hard rule cannot be compared
+        coverage = comparison = None
+        if report.passed:  # a roster that breaks a hard rule is not measured or compared
+            coverage = measure_coverage(solution.roster, inputs["staff"], inputs["need"])
             comparison = compare(build_baseline(**inputs), solution, **inputs)
-    return {"inputs": inputs, "solution": solution, "report": report, "comparison": comparison}
+    return {
+        "inputs": inputs,
+        "solution": solution,
+        "report": report,
+        "coverage": coverage,
+        "comparison": comparison,
+    }
 
 
 # --- Parts of the page ---
@@ -182,7 +204,7 @@ def show_messages(box, heading, messages):
     st.text("\n".join(f"• {message}" for message in messages))
 
 
-def show_summary(solution):
+def show_summary(solution, coverage):
     st.subheader("Özet")
     seconds = turkish(solution.solve_seconds, 1)
     if solution.status == "OPTIMAL":
@@ -204,6 +226,152 @@ def show_summary(solution):
     st.caption(
         "Cezalar puandır, gerçek para değildir; solver'a hangi eksiğin daha önemli olduğunu söyler."
     )
+    if coverage:
+        columns = st.columns(4)
+        columns[0].metric(
+            "Tam karşılanan saatler",
+            percentage(coverage.covered_percent),
+            delta=f"{coverage.covered_hours} / {coverage.open_hours} saat",
+            delta_color="off",
+            delta_arrow="off",
+        )
+        columns[1].metric("Eksik personel-saat", turkish(coverage.total_short))
+        columns[2].metric("Fazla personel-saat", turkish(coverage.total_over))
+        st.caption(
+            "Kimsenin eksik olmadığı saat tam karşılanmış sayılır; kimsenin gerekmediği saatler "
+            "hesaba katılmaz. Personel-saat, bir kişinin bir saatidir: 2 saat boyunca 3 kişi "
+            "eksikse 6 personel-saat eksiktir."
+        )
+
+
+def show_coverage(coverage):
+    st.subheader("Saat saat durum")
+    open_hours = [hour_row(hour) for hour in coverage.hours if not is_closed(hour)]
+    if not open_hours:
+        st.info("Bu hafta hiçbir saatte kimse gerekmiyor.")
+        return
+    st.caption(
+        "Her kutuda çalışan / gereken kişi sayısı yazar; ▼ o saatte kişi eksik demektir. Ayrıntı "
+        "için kutunun üstüne gelin veya kutuya dokunun. Kimsenin gerekmediği saatler tabloda boş "
+        "kalır, alttaki listede ise yoktur."
+    )
+    st.plotly_chart(draw_week(coverage.hours), config={"displayModeBar": False})
+
+    hours, employees = st.columns([3, 2])
+    hours.markdown("**Saat saat liste**")
+    hours.dataframe(open_hours, hide_index=True)
+    employees.markdown("**Kişi başına haftalık saat**")
+    employees.dataframe([employee_row(person) for person in coverage.employees], hide_index=True)
+
+
+def draw_week(hours):
+    """Draw the week like a calendar: a column for every day and a row for every hour."""
+
+    def table(cell):
+        """Return cell(hour) for the whole week, as 24 rows of 7 days."""
+        return [[cell(hours[24 * day + hour]) for day in range(7)] for hour in range(24)]
+
+    colour = 2 if st.context.theme.type == "dark" else 1
+    kinds = len(HOUR_KINDS)
+    # Plotly blends the colours of a scale. Each one is listed at the start and at the end of
+    # its step, so there is nothing to blend.
+    colour_scale = [
+        [(position + end) / kinds, kind[colour]]
+        for position, kind in enumerate(HOUR_KINDS)
+        for end in (0, 1)
+    ]
+    week = go.Heatmap(
+        x=SHORT_DAYS,
+        y=[clock(hour) for hour in range(24)],
+        z=table(hour_kind),
+        text=table(hour_text),
+        texttemplate="%{text}",
+        hovertext=table(hour_details),
+        hovertemplate="%{hovertext}<extra></extra>",
+        hoverlabel={"align": "left"},
+        xgap=2,
+        ygap=2,
+        zmin=-0.5,
+        zmax=kinds - 0.5,
+        colorscale=colour_scale,
+        colorbar={
+            "orientation": "h",
+            "x": 0,
+            "xanchor": "left",
+            "xpad": 0,
+            "y": 1.05,
+            "yanchor": "bottom",
+            "lenmode": "pixels",
+            "len": 280,
+            "thickness": 12,
+            "outlinewidth": 0,
+            "tickvals": list(range(kinds)),
+            "ticktext": [kind[0] for kind in HOUR_KINDS],
+        },
+    )
+    figure = go.Figure(week)
+    # Without dragmode=False a finger on the table could not scroll the page on a phone.
+    figure.update_layout(height=620, margin={"l": 0, "r": 0, "t": 50, "b": 0}, dragmode=False)
+    figure.update_xaxes(side="top", fixedrange=True, showgrid=False, ticks="")
+    figure.update_yaxes(autorange="reversed", fixedrange=True, showgrid=False, ticks="")
+    return figure
+
+
+def is_closed(hour):
+    """Nobody is needed and nobody works, for example at night in a cafe."""
+    return hour["need"] == 0 and hour["scheduled"] == 0
+
+
+def hour_kind(hour):
+    """Return the position in HOUR_KINDS. None leaves the cell empty."""
+    if is_closed(hour):
+        return None
+    if hour["short"]:
+        return 1 + min(hour["short"], 3)
+    return 0 if hour["over"] else 1
+
+
+def hour_text(hour):
+    if is_closed(hour):
+        return ""
+    # No space before the sign: Plotly makes the text smaller for every extra character.
+    return f"{hour['scheduled']}/{hour['need']}" + ("▼" if hour["short"] else "")
+
+
+def hour_details(hour):
+    day, start = divmod(hour["t"], 24)
+    title = f"<b>{DAYS[day]} {clock(start)}–{clock(start + 1)}</b>"
+    if is_closed(hour):
+        return f"{title}<br>Kimse gerekmiyor"
+    lines = [title, f"Gereken: {hour['need']}", f"Çalışan: {hour['scheduled']}"]
+    if hour["short"]:
+        lines.append(f"Eksik: {hour['short']}")
+    if hour["over"]:
+        lines.append(f"Fazla: {hour['over']}")
+    lines.append(f"Sorumlu: {hour['supervisors_on_duty']}")
+    return "<br>".join(lines)
+
+
+def hour_row(hour):
+    day, start = divmod(hour["t"], 24)
+    return {
+        "Gün": DAYS[day],
+        "Saat": clock(start),
+        "Gereken": hour["need"],
+        "Çalışan": hour["scheduled"],
+        "Eksik": hour["short"],
+        "Fazla": hour["over"],
+        "Sorumlu": hour["supervisors_on_duty"],
+    }
+
+
+def employee_row(person):
+    return {
+        "Çalışan": person["employee_id"],
+        "Saat": person["hours"],
+        "En az": person["min_hours"],
+        "En fazla": person["max_hours"],
+    }
 
 
 def show_roster(roster):
@@ -310,6 +478,11 @@ def euros(cents):
 def points(cents):
     """Penalties are set in cents too, but they are points: 100000 becomes 1.000."""
     return turkish(cents / 100)
+
+
+def percentage(number):
+    """Write 57.14 as %57,1 and 100 as %100. None means that there is nothing to measure."""
+    return "–" if number is None else f"%{turkish(number, 1).removesuffix(',0')}"
 
 
 def clock(hour):

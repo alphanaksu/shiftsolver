@@ -80,3 +80,10 @@
 - Kavram (çarpım): Tek tek kabul edilen iki sayı birlikte çok büyük olabilir. 10000 çağrı ve 3600 saniye, aynı anda 10000 görüşme demek; bu yüzden en yoğun saate ayrıca bakıyoruz.
 - Kavram (önce test): Testleri koddan önce yazdık ve 41 tanesinin kaldığını gördük. Baştan geçselerdi, hatayı gerçekten yakaladıklarını bilemezdik.
 - Test sorusu: "Bir çağrı merkezinde en yoğun saatte 4000 çağrı var ve görüşmeler 10 dakika sürüyor (`aht_sec` 600). İki sayı da kendi sınırının altında. Loader bu veriyi kabul eder mi, neden?"
+
+## Oturum 13 — Saat saat tablo
+- Ne değişti: `shiftsolver/coverage.py` haftanın 168 saatinin her birinde kaç kişinin gerektiğini ve kaç kişinin çalıştığını sayıyor. Ekranda bunu takvim gibi renkli bir tabloda, üç yeni sayıda ve iki listede görüyorsun; 48 yeni test var.
+- Kavram (ısı haritası, heatmap): Her kutunun rengi bir sayıyı anlatır, böylece sorunlu saat sayılar okunmadan göze çarpar. Renkleri ayırt etmekte zorlananlar da görebilsin diye eksik saatlere ayrıca ▼ koyduk.
+- Kavram (neyin yüzdesi?): `cafe_stress` için %57,1, kafenin açık olduğu 84 saatin 48'i demek. Kapalı saatleri de saysaydık %78,6 çıkardı ve plan olduğundan iyi görünürdü.
+- Kavram (ilişkiyi test etmek): Aynı derecede iyi birkaç plan olabilir, bu yüzden "fazla tam 25 olmalı" diye test etmedik. Her planda doğru olması gereken kuralı test ettik: çalışan = gereken − eksik + fazla.
+- Test sorusu: "`cafe_stress` planında 44 personel-saat eksik, ama aynı planda 7 personel-saat fazla var. Solver bu 7 saati eksik olan saatlere kaydırıp eksiği neden 37'ye indiremiyor?"
