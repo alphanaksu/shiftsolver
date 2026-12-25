@@ -33,28 +33,41 @@ class NumberRule(NamedTuple):
     whole: bool = False
 
 
-def _whole(low, high=math.inf):
+def _whole(low, high):
     """Return the rule for a whole number from low to high."""
-    limits = f"en az {low}" if high == math.inf else f"en az {low}, en fazla {high}"
-    words = f"{limits} olan bir tam sayı"
+    words = f"en az {low}, en fazla {high} olan bir tam sayı"
     return NumberRule(words, lambda number: low <= number <= high, whole=True)
 
 
+def _between(low, high):
+    """Return the rule for a number from low to high. Decimals are fine."""
+    words = f"en az {low}, en fazla {high} olan bir sayı"
+    return NumberRule(words, lambda number: low <= number <= high)
+
+
+def _above_zero(high):
+    """Return the rule for a number that may be almost 0, but not 0."""
+    words = f"0'dan büyük ve en fazla {high} olan bir sayı"
+    return NumberRule(words, lambda number: 0 < number <= high)
+
+
 TEXT = None  # no number rule: any text is fine, but it cannot be empty
-ZERO_OR_MORE = NumberRule("0 veya daha büyük bir sayı", lambda number: number >= 0)
-ABOVE_ZERO = NumberRule("0'dan büyük bir sayı", lambda number: number > 0)
 BELOW_ONE = NumberRule("en az 0 olan ve 1'den küçük bir sayı", lambda number: 0 <= number < 1)
-UP_TO_ONE = NumberRule("0'dan büyük ve en fazla 1 olan bir sayı", lambda number: 0 < number <= 1)
 YES_NO = NumberRule("1 (evet) veya 0 (hayır)", lambda number: number in (0, 1), whole=True)
+PENALTY = _whole(0, 10_000_000)
+
+# The upper limits are generous for a real cafe or call center. They only stop absurd numbers,
+# which could crash the program or keep it busy forever (SPEC section 3.6).
+MAX_CALLS_AT_ONCE = 500  # in the busiest hour, on average
 
 # The columns of each CSV file (SPEC sections 3.2 to 3.5).
 COLUMNS = {
-    "demand.csv": {"day": _whole(0, 6), "hour": _whole(0, 23), "volume": ZERO_OR_MORE},
+    "demand.csv": {"day": _whole(0, 6), "hour": _whole(0, 23), "volume": _between(0, 10_000)},
     "staff.csv": {
         "employee_id": TEXT,
-        "wage_cents": _whole(1),
-        "min_hours": _whole(0),
-        "max_hours": _whole(0),
+        "wage_cents": _whole(1, 100_000),
+        "min_hours": _whole(0, HOURS_PER_WEEK),
+        "max_hours": _whole(0, HOURS_PER_WEEK),
         "is_supervisor": YES_NO,
     },
     "availability.csv": {
@@ -83,24 +96,24 @@ SETTINGS_FOR_BOTH = {
     # The week repeats, so a 12-hour shift can never have more than 156 hours of rest.
     "min_rest_hours": (11, _whole(0, HOURS_PER_WEEK - 12)),
     "min_days_off": (2, _whole(0, 7)),
-    "penalty_short_cents": (100_000, _whole(0)),
-    "penalty_sup_cents": (30_000, _whole(0)),
-    "penalty_min_hours_cents": (20_000, _whole(0)),
-    "time_limit_sec": (30, ABOVE_ZERO),
+    "penalty_short_cents": (100_000, PENALTY),
+    "penalty_sup_cents": (30_000, PENALTY),
+    "penalty_min_hours_cents": (20_000, PENALTY),
+    "time_limit_sec": (30, _above_zero(3600)),
 }
 SETTINGS_BY_MODE = {
     "cafe": {
         "open_start": (0, _whole(0, 23)),
         "open_end": (24, _whole(1, 24)),
-        "customers_per_staff_hour": (20, ABOVE_ZERO),
-        "min_staff_open": (2, _whole(0)),
+        "customers_per_staff_hour": (20, _between(0.1, 1000)),
+        "min_staff_open": (2, _whole(0, 100)),
     },
     "callcenter": {
-        "aht_sec": (300, ABOVE_ZERO),
+        "aht_sec": (300, _above_zero(3600)),
         "sl_target": (0.80, BELOW_ONE),
-        "sl_seconds": (20, ZERO_OR_MORE),
-        "max_occupancy": (0.85, UP_TO_ONE),
-        "shrinkage": (0.30, BELOW_ONE),
+        "sl_seconds": (20, _between(0, 3600)),
+        "max_occupancy": (0.85, _between(0.1, 1)),
+        "shrinkage": (0.30, _between(0, 0.9)),
     },
 }
 
@@ -169,7 +182,8 @@ def _read_settings(folder, problems, warnings):
     if text is None:
         return None
     try:
-        given = json.loads(text)
+        # Without _to_number, a whole number with more than 4300 digits would be a Python error.
+        given = json.loads(text, parse_int=_to_number)
     except json.JSONDecodeError as error:
         problems.append(
             f"settings.json, satır {error.lineno}: yazım hatası var; bu satırda veya bir "
@@ -350,7 +364,10 @@ def _check_demand(demand, settings, problems):
             f"yok; ilk eksik: day {day}, hour {hour}"
         )
 
-    if settings is None or settings["mode"] != "cafe":
+    if settings is None:
+        return
+    if settings["mode"] == "callcenter":
+        _check_busiest_hour(demand, settings["aht_sec"], problems)
         return
     opens, closes = settings["open_start"], settings["open_end"]
     if None in (opens, closes):
@@ -362,6 +379,24 @@ def _check_demand(demand, settings, problems):
                 f"demand.csv, satır {number}: hour {hour} için {customers} müşteri yazılmış, "
                 f"ama kafe yalnızca {opens} ile {closes} saatleri arasında açık"
             )
+
+
+def _check_busiest_hour(demand, aht_sec, problems):
+    """Calls and aht_sec can both be fine on their own, but far too much together.
+
+    Erlang C counts up one agent at a time, so its time grows with calls x aht_sec.
+    """
+    if aht_sec is None:
+        return
+    # A broken volume is None and already reported, so it counts as 0 here.
+    calls = {number: row["volume"] or 0 for number, row in demand.items()}
+    busiest = max(calls, key=calls.get)
+    if calls[busiest] * aht_sec / 3600 > MAX_CALLS_AT_ONCE:
+        most_calls = math.floor(MAX_CALLS_AT_ONCE * 3600 / aht_sec)
+        problems.append(
+            f"demand.csv, satır {busiest}: en yoğun saat için {calls[busiest]} çağrı yazılmış, "
+            f"ama aht_sec {aht_sec} iken bir saatte en fazla {most_calls} çağrı olabilir"
+        )
 
 
 def _check_staff(staff, problems):

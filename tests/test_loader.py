@@ -1,11 +1,14 @@
 """Tests for shiftsolver/loader.py. The rules come from docs/SPEC.md, section 3."""
 
 import json
+import time
 
 import pytest
 
 from shiftsolver.loader import InputError, load
+from shiftsolver.model import solve
 from shiftsolver.requirements import staff_requirements
+from shiftsolver.validate import validate
 from test_datasets import DATA_FOLDER, DATASETS, read_rows, read_settings
 
 # A tiny cafe without any problem: open 08:00-10:00, 10 customers in every open hour.
@@ -218,23 +221,23 @@ def test_warning_for_a_misspelled_setting(write_dataset):
         ),
         (
             "demand.csv", "\n0,8,10", "\n0,8,-1",
-            "demand.csv, satır 10: volume için yazılan '-1' geçersiz; 0 veya daha büyük bir sayı "
-            "olmalı",
+            "demand.csv, satır 10: volume için yazılan '-1' geçersiz; en az 0, en fazla 10000 "
+            "olan bir sayı olmalı",
         ),
         (
             "demand.csv", "\n0,8,10", "\n0,8,ten",
-            "demand.csv, satır 10: volume için yazılan 'ten' geçersiz; 0 veya daha büyük bir sayı "
-            "olmalı",
+            "demand.csv, satır 10: volume için yazılan 'ten' geçersiz; en az 0, en fazla 10000 "
+            "olan bir sayı olmalı",
         ),
         (
             "demand.csv", "\n0,8,10", "\n0,8,nan",
-            "demand.csv, satır 10: volume için yazılan 'nan' geçersiz; 0 veya daha büyük bir sayı "
-            "olmalı",
+            "demand.csv, satır 10: volume için yazılan 'nan' geçersiz; en az 0, en fazla 10000 "
+            "olan bir sayı olmalı",
         ),
         (
             "demand.csv", "\n0,8,10", "\n0,8,inf",
-            "demand.csv, satır 10: volume için yazılan 'inf' geçersiz; 0 veya daha büyük bir sayı "
-            "olmalı",
+            "demand.csv, satır 10: volume için yazılan 'inf' geçersiz; en az 0, en fazla 10000 "
+            "olan bir sayı olmalı",
         ),
         (
             "demand.csv", "\n0,8,10", "\n0,8,",
@@ -252,28 +255,28 @@ def test_warning_for_a_misspelled_setting(write_dataset):
         ),
         (
             "staff.csv", "S02,1500", "S02,0",
-            "staff.csv, satır 3: wage_cents için yazılan '0' geçersiz; en az 1 olan bir tam sayı "
-            "olmalı",
+            "staff.csv, satır 3: wage_cents için yazılan '0' geçersiz; en az 1, en fazla 100000 "
+            "olan bir tam sayı olmalı",
         ),
         (
             "staff.csv", "S02,1500", "S02,15.5",
-            "staff.csv, satır 3: wage_cents için yazılan '15.5' geçersiz; en az 1 olan bir tam "
-            "sayı olmalı",
+            "staff.csv, satır 3: wage_cents için yazılan '15.5' geçersiz; en az 1, en fazla 100000 "
+            "olan bir tam sayı olmalı",
         ),
         (
             "staff.csv", "S02,1500", "S02,abc",
-            "staff.csv, satır 3: wage_cents için yazılan 'abc' geçersiz; en az 1 olan bir tam "
-            "sayı olmalı",
+            "staff.csv, satır 3: wage_cents için yazılan 'abc' geçersiz; en az 1, en fazla 100000 "
+            "olan bir tam sayı olmalı",
         ),
         (
             "staff.csv", "8,40,1", "-8,40,1",
-            "staff.csv, satır 2: min_hours için yazılan '-8' geçersiz; en az 0 olan bir tam sayı "
-            "olmalı",
+            "staff.csv, satır 2: min_hours için yazılan '-8' geçersiz; en az 0, en fazla 168 olan "
+            "bir tam sayı olmalı",
         ),
         (
             "staff.csv", "8,40,1", "8,many,1",
-            "staff.csv, satır 2: max_hours için yazılan 'many' geçersiz; en az 0 olan bir tam "
-            "sayı olmalı",
+            "staff.csv, satır 2: max_hours için yazılan 'many' geçersiz; en az 0, en fazla 168 "
+            "olan bir tam sayı olmalı",
         ),
         (
             "staff.csv", "8,40,1", "41,40,1",
@@ -386,6 +389,11 @@ def test_warning_for_a_misspelled_setting(write_dataset):
             "tam sayı olmalı",
         ),
         (
+            "settings.json", '"open_end": 10', '"open_end": 10,\n"time_limit_sec": 3601',
+            "settings.json: time_limit_sec için yazılan 3601 geçersiz; 0'dan büyük ve en fazla "
+            "3600 olan bir sayı olmalı",
+        ),
+        (
             "settings.json", '"open_start": 8,', '"open_start": 8',
             "settings.json, satır 4: yazım hatası var; bu satırda veya bir üst satırda eksik "
             "virgül ya da tırnak olabilir",
@@ -402,19 +410,19 @@ def test_broken_data_gives_exactly_one_clear_message(write_dataset, file_name, o
     [
         ("cafe", "open_start", [-1, 24, 7.5], [0]),
         ("cafe", "open_end", [0, 25], [24]),
-        ("cafe", "customers_per_staff_hour", [0, None, True], [0.5]),
-        ("cafe", "min_staff_open", [-1, 1.5], [0]),
-        ("callcenter", "aht_sec", [0, "fast"], [0.5]),
+        ("cafe", "customers_per_staff_hour", [0, 0.09, 1000.1, None, True], [0.1, 1000]),
+        ("cafe", "min_staff_open", [-1, 1.5, 101], [0, 100]),
+        ("callcenter", "aht_sec", [0, 3600.1, "fast"], [0.5, 3600]),
         ("callcenter", "sl_target", [-0.1, 1], [0, 0.99]),
-        ("callcenter", "sl_seconds", [-1], [0]),
-        ("callcenter", "max_occupancy", [0, 1.1], [1]),
-        ("callcenter", "shrinkage", [-0.1, 1], [0]),
+        ("callcenter", "sl_seconds", [-1, 3600.1], [0, 3600]),
+        ("callcenter", "max_occupancy", [0, 0.09, 1.1], [0.1, 1]),
+        ("callcenter", "shrinkage", [-0.1, 0.91, 1], [0, 0.9]),
         ("cafe", "min_rest_hours", [-1, 157], [0, 156]),
         ("cafe", "min_days_off", [-1, 8], [0, 7]),
-        ("cafe", "penalty_short_cents", [-1, 0.5], [0]),
-        ("cafe", "penalty_sup_cents", [-1, 0.5], [0]),
-        ("cafe", "penalty_min_hours_cents", [-1, 0.5], [0]),
-        ("cafe", "time_limit_sec", [0, float("nan"), float("inf")], [0.5]),
+        ("cafe", "penalty_short_cents", [-1, 0.5, 10_000_001], [0, 10_000_000]),
+        ("cafe", "penalty_sup_cents", [-1, 0.5, 10_000_001], [0, 10_000_000]),
+        ("cafe", "penalty_min_hours_cents", [-1, 0.5, 10_000_001], [0, 10_000_000]),
+        ("cafe", "time_limit_sec", [0, 3600.1, float("nan"), float("inf")], [0.5, 3600]),
     ],
 )
 def test_limits_of_every_setting(write_dataset, mode, name, refused, accepted):
@@ -425,6 +433,136 @@ def test_limits_of_every_setting(write_dataset, mode, name, refused, accepted):
     for value in accepted:
         folder = write_dataset({"settings.json": json.dumps({"mode": mode, name: value})})
         assert load(folder)[0]["settings"][name] == value
+
+
+# --- Numbers that are too large ---
+
+
+@pytest.mark.parametrize(
+    "column, file_name, old, new, highest, too_high",
+    [
+        ("volume", "demand.csv", "\n0,8,10", "\n0,8,{}", "10000", "10000.1"),
+        ("wage_cents", "staff.csv", "S02,1500", "S02,{}", "100000", "100001"),
+        ("min_hours", "staff.csv", "0,40,0", "{},168,0", "168", "169"),
+        ("max_hours", "staff.csv", "0,40,0", "0,{},0", "168", "169"),
+    ],
+)
+def test_upper_limit_of_every_column(
+    write_dataset, column, file_name, old, new, highest, too_high
+):
+    load(write_dataset({file_name: edited(file_name, old, new.format(highest))}))
+    folder = write_dataset({file_name: edited(file_name, old, new.format(too_high))})
+    [problem] = problems_in(folder)
+    assert f"{column} için yazılan '{too_high}' geçersiz; en az " in problem
+    assert f", en fazla {highest} olan " in problem
+
+
+def busy_call_center(calls, aht_sec):
+    """Return the files of a call center with this many calls on Monday at 09:00 (row 11)."""
+    return {
+        "settings.json": json.dumps({"mode": "callcenter", "aht_sec": aht_sec}),
+        "demand.csv": edited("demand.csv", "\n0,9,10", f"\n0,9,{calls}"),
+    }
+
+
+# At most 500 calls at once: 6000 calls of 300 seconds are 6000 x 300 / 3600 = 500.
+@pytest.mark.parametrize(
+    "aht_sec, accepted, refused, most_calls",
+    [(300, 6000, 6000.1, 6000), (3600, 500, 501, 500), (420, 4285.7, 4285.8, 4285)],
+)
+def test_busiest_hour_of_a_call_center(write_dataset, aht_sec, accepted, refused, most_calls):
+    load(write_dataset(busy_call_center(accepted, aht_sec)))
+    assert problems_in(write_dataset(busy_call_center(refused, aht_sec))) == [
+        f"demand.csv, satır 11: en yoğun saat için {refused} çağrı yazılmış, ama aht_sec "
+        f"{aht_sec} iken bir saatte en fazla {most_calls} çağrı olabilir"
+    ]
+
+
+def test_only_the_busiest_hour_is_reported(write_dataset):
+    files = busy_call_center(900, aht_sec=3600)
+    files["demand.csv"] = files["demand.csv"].replace("\n0,8,10", "\n0,8,700")
+    [problem] = problems_in(write_dataset(files))
+    assert problem.startswith("demand.csv, satır 11: en yoğun saat için 900 çağrı yazılmış")
+
+
+@pytest.mark.parametrize("calls, aht_sec", [(10_000, "fast"), ("ten", 3600)])
+def test_busiest_hour_skips_broken_values(write_dataset, calls, aht_sec):
+    assert len(problems_in(write_dataset(busy_call_center(calls, aht_sec)))) == 1
+
+
+def write_sample(folder, dataset, **changes):
+    """Copy a sample dataset, with some settings or whole columns set to another value."""
+    settings = read_settings(dataset)
+    settings |= {name: changes[name] for name in settings.keys() & changes.keys()}
+    (folder / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
+    for table in ("demand", "staff", "availability", "shifts"):
+        rows = [
+            {name: str(changes.get(name, value)) for name, value in row.items()}
+            for row in read_rows(dataset, table)
+        ]
+        lines = [",".join(rows[0].keys()), *(",".join(row.values()) for row in rows)]
+        (folder / f"{table}.csv").write_text("\n".join(lines), encoding="utf-8")
+    return folder
+
+
+@pytest.mark.parametrize(
+    "dataset, name, value",
+    [
+        ("callcenter", "volume", 1_000_000),
+        ("callcenter", "volume", 1e300),
+        ("callcenter", "max_occupancy", 1e-300),
+        ("callcenter", "aht_sec", 1e308),
+        ("callcenter", "shrinkage", 0.9999999999999999),
+        ("cafe_small", "max_hours", 1e20),
+        ("cafe_small", "min_staff_open", 1e20),
+        ("cafe_small", "volume", 1e300),
+        ("cafe_small", "wage_cents", 1e21),
+        ("cafe_small", "penalty_short_cents", 1e17),
+        ("cafe_small", "customers_per_staff_hour", 1e-310),
+    ],
+)
+def test_absurd_number_is_refused_at_once(tmp_path, monkeypatch, dataset, name, value):
+    # The staffing calculation could crash or never end with these numbers, so it may not start.
+    monkeypatch.setattr("shiftsolver.loader.staff_requirements", None)
+    folder = write_sample(tmp_path, dataset, **{name: value})
+    start = time.perf_counter()
+    problems = problems_in(folder)
+    assert time.perf_counter() - start < 1
+    assert all(f"{name} için yazılan" in problem for problem in problems)
+
+
+@pytest.mark.parametrize(
+    "dataset, most_staff_needed",
+    [
+        (
+            "cafe_small",
+            {
+                "volume": 10_000,
+                "customers_per_staff_hour": 0.1,
+                "min_staff_open": 100,
+                "open_start": 0,
+                "open_end": 24,
+            },
+        ),
+        ("callcenter", {"volume": 500, "aht_sec": 3600, "max_occupancy": 0.1, "shrinkage": 0.9}),
+    ],
+)
+def test_all_limits_together_are_not_too_large_for_the_solver(
+    tmp_path, dataset, most_staff_needed
+):
+    folder = write_sample(
+        tmp_path,
+        dataset,
+        wage_cents=100_000,
+        min_hours=168,
+        max_hours=168,
+        penalty_short_cents=10_000_000,
+        penalty_sup_cents=10_000_000,
+        penalty_min_hours_cents=10_000_000,
+        **most_staff_needed,
+    )
+    inputs, _ = load(folder)
+    assert validate(solve(**inputs).roster, **inputs).passed
 
 
 # --- Files that cannot be used at all ---
@@ -476,9 +614,14 @@ def test_settings_must_be_name_value_pairs(write_dataset):
     ]
 
 
-def test_number_with_hundreds_of_digits(write_dataset):
-    demand = edited("demand.csv", "\n0,8,10", "\n0,8," + "9" * 400)
+@pytest.mark.parametrize("digits", [400, 5000])  # Python itself refuses more than 4300 digits
+def test_number_with_hundreds_or_thousands_of_digits(write_dataset, digits):
+    number = "9" * digits
+    demand = edited("demand.csv", "\n0,8,10", f"\n0,8,{number}")
     assert len(problems_in(write_dataset({"demand.csv": demand}))) == 1
+    settings = edited("settings.json", '"open_end": 10', f'"open_end": {number}')
+    [problem] = problems_in(write_dataset({"settings.json": settings}))
+    assert problem.startswith("settings.json: open_end için yazılan ")
 
 
 def test_missing_folder(tmp_path):
@@ -501,7 +644,7 @@ def test_all_problems_are_shown_together(write_dataset):
     assert str(caught.value) == (
         "3 sorun bulundu:\n"
         "- staff.csv, satır 3: wage_cents için yazılan 'abc' geçersiz; "
-        "en az 1 olan bir tam sayı olmalı\n"
+        "en az 1, en fazla 100000 olan bir tam sayı olmalı\n"
         "- shifts.csv, satır 3: start_hour için yazılan '25' geçersiz; "
         "en az 0, en fazla 23 olan bir tam sayı olmalı\n"
         "- shifts.csv, satır 3: length_hours için yazılan '14' geçersiz; "
