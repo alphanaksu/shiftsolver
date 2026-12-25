@@ -1,7 +1,7 @@
 # ShiftSolver — Specification (v0.1)
 
-Status: `loader.py` (section 3), `requirements.py` (section 4), `model.py` (sections 5–8), `validate.py` (section 6), `baseline.py` (section 9), `compare.py` (section 8 item 5), the sample datasets (section 10) and the first version of `app.py` (section 8) are built. Still to come: the coverage table with its KPIs, the heatmap and the Excel export (section 8 items 2, 3, 6 and 7). Every module (`requirements.py`, `model.py`, `validate.py`,
-`loader.py`, `baseline.py`, `compare.py`, `app.py`) is built from this document. If code and spec disagree, fix one of them
+Status: `loader.py` (section 3), `requirements.py` (section 4), `model.py` (sections 5–8), `validate.py` (section 6), `baseline.py` (section 9), `compare.py` (section 8 item 5), `coverage.py` (section 8 items 2 and 3), the sample datasets (section 10) and `app.py` (section 8) are built. Still to come: the Excel export (section 8 item 7). Every module (`requirements.py`, `model.py`, `validate.py`,
+`loader.py`, `baseline.py`, `compare.py`, `coverage.py`, `app.py`) is built from this document. If code and spec disagree, fix one of them
 on purpose, never silently.
 
 ---
@@ -353,12 +353,18 @@ coverage cost me?"). Penalties are points that express priority, not real money.
 
 1. **Roster table**: `employee_id, day, shift_id, start, end, paid_hours`. `start` is the hour of the day
    (0..23) and `end = start + paid_hours`, so a night shift 22–06 has `end = 30` (as in section 3.4).
-2. **Hourly coverage table**: `t, need, scheduled, short, over, supervisors_on_duty`, where
-   `over = max(0, scheduled − need)`.
-3. **KPIs**: total cost, wage cost, penalty cost, total short staff-hours, total over-staffed hours,
-   hours without a supervisor, hours below contract minimum, % of required hours fully covered, hours
-   per employee, solver status (`OPTIMAL / FEASIBLE / INFEASIBLE`; `INFEASIBLE` would mean a bug, see
-   C6), solve time.
+2. **Hourly coverage table** (`coverage.py`): one row for each of the 168 hours with `t, need, scheduled,
+   short, over, supervisors_on_duty`, where `short = max(0, need − scheduled)` and
+   `over = max(0, scheduled − need)`. The week is cyclic, so a Sunday night shift also counts on Monday
+   morning.
+3. **KPIs**: wages, the three penalties, total short staff-hours, total over-staffed hours, hours without
+   a supervisor, hours below contract minimum, % of required hours fully covered, hours per employee,
+   solver status (`OPTIMAL / FEASIBLE / INFEASIBLE`; `INFEASIBLE` would mean a bug, see C6), solve time.
+   - Wages and penalties are not added up. Penalties are points, not money (section 7), so the sum would
+     look like a bill that nobody has to pay.
+   - A required hour needs at least one person. It is fully covered if nobody is missing. A missing
+     supervisor does not change this, because those hours have their own number. If nobody is needed all
+     week, there is no %. `coverage.py` returns the % without rounding.
 4. **Validator report**: pass/fail for the hard rules (V0, V3–V5, V6 maximum, V7) with violating rows
    listed; amounts for the soft rules (V1, V2, V6 minimum).
 5. **Baseline comparison** (`compare.py`): greedy vs solver on separate rows: wages, missing staff-hours, hours
@@ -368,18 +374,28 @@ coverage cost me?"). Penalties are points that express priority, not real money.
    not shown here, because penalties are not real money and would make the saving look misleading.
    Equal wages give no %. The shortfalls of both rosters are counted by `validate.py`; a roster that
    breaks a hard rule is an error and is not compared. The % is returned without rounding.
-6. **Plotly heatmap**: need vs scheduled per day × hour; shortfalls highlighted.
+6. **Plotly heatmap**: need vs scheduled per day × hour, drawn like a calendar with the days across and
+   the hours down; shortfalls highlighted.
 7. **Excel export** (openpyxl): roster, coverage, KPIs on separate sheets.
 
-**Screen (`app.py`).** The first version shows items 1, 4 and 5, plus the solver status, the solve time,
-the wages and the three penalties of item 3. Everything we write on the screen is in Turkish. Streamlit's
+**Screen (`app.py`).** It shows items 1 to 6. Everything we write on the screen is in Turkish. Streamlit's
 own texts, such as "Upload" and "1MB per file", have no language setting and stay in English.
 - The solver starts only when the button is pressed. The plan stays on the screen until other data is
   chosen; other clicks do not solve again.
 - Penalties are shown as points without a currency: 100000 cents are 1.000 points.
 - The wage saving has one decimal (0.2 % is written as %0,2). A saving that would be rounded to 0.0 is
   shown as "less than 0.1". Without a saving, a sentence says why there is no percentage.
-- If the roster breaks a hard rule, the violations are listed and there is no comparison.
+- The % of fully covered hours has one decimal too. A whole number is written without it, as in %100.
+- Every cell of the heatmap shows the people working and needed, for example `3/5`. Missing people make a
+  cell orange, stronger for one, two and three or more, and add a ▼, so colour is never the only sign.
+  Exactly enough is grey and too many is blue. An hour in which nobody is needed and nobody works stays
+  empty, so it does not look covered. Pointing at a cell or tapping it shows the details.
+- The colours were checked for colour-blind readers, on a light and on a dark page. On a dark page more
+  missing people make a cell lighter, not darker, because dark colours would disappear there.
+- Below the heatmap are the hourly table (without the empty hours) and the weekly hours of every employee
+  next to their contract limits.
+- If the roster breaks a hard rule, the violations are listed. There is no heatmap, no number that comes
+  from `coverage.py` and no comparison.
 - An unexpected error gives one Turkish sentence; the details go to the terminal in English.
 
 **Solver contract.** `model.py` takes the parsed inputs and `need_t`, solves with CP-SAT
@@ -572,3 +588,13 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
 29. Every number in the input files has an upper limit, generous for a real café or call center. The
     limits are in the tables of sections 3.1 to 3.5; section 3.6 says why they exist.
 30. The busiest hour of a call center may have at most 500 calls in progress at once (section 3.6).
+
+**Decisions by the owner (session 13)**
+31. "Total cost" is not shown. Wages and penalties stay separate numbers, because a sum such as 52130 for
+    `cafe_stress` (3330 € of wages and 48800 points) would look like money to pay (section 8).
+32. An hour is fully covered if it needs at least one person and nobody is missing. A missing supervisor
+    does not lower this %, because those hours have their own number (section 8).
+33. The heatmap looks like a calendar with the numbers in its cells. Shortfalls are orange and have a ▼
+    (section 8).
+34. If a roster breaks a hard rule, the heatmap and the coverage numbers are not shown either, like the
+    comparison in decision 21 (section 8).

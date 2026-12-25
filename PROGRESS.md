@@ -191,3 +191,30 @@
 - Note: the sentence for unexpected errors in app.py still says that a very large number can be the cause. The loader now stops those numbers, so change the sentence when app.py is edited next.
 - Next: commit, push and merge this branch. Then, as planned in session 11, the hourly coverage table with its KPIs and the Plotly heatmap, then the Excel export, then the deployment with a README.
 - Open questions before the deployment: the two of session 11 (memory of the free server, usage statistics).
+
+## Session 13 — Coverage table and heatmap
+- Done: shiftsolver/coverage.py counts, for each of the 168 hours, the people needed, working, missing and too many, and the supervisors. From these rows come the numbers for the week: missing staff-hours, over-staffed hours, % of required hours fully covered, and hours per employee. It returns plain rows and numbers, so the Excel export can use the same ones.
+- Done: app.py shows the week as a table like a calendar (Plotly heatmap), three new numbers in the summary, a list of all open hours, and the weekly hours of every employee next to their contract limits.
+- Done: the sentence for unexpected errors no longer blames a very large number (left over from session 12).
+- Done: Plotly installed and pinned (`plotly==7.3.0`). The other modules did not change.
+- 48 new tests, 433 in total, all passing. The app starts without errors. The page was also checked in a real browser: the three samples in the light and dark theme and at the width of a phone, and an uploaded call center with too few people.
+- Results (solver). The missing staff-hours are the same as in session 10. The other two numbers may differ on another computer, because several rosters can be equally good; the tests check how the numbers fit together instead:
+
+  | Dataset | Required hours fully covered | Missing staff-hours | Over-staffed hours |
+  |---|---|---|---|
+  | cafe_small | 84 of 84 (100 %) | 0 | 25 |
+  | callcenter | 168 of 168 (100 %) | 0 | 8 |
+  | cafe_stress | 48 of 84 (57.1 %) | 44 | 7 |
+
+- Also checked once, not part of the repo: of 57 deliberate bugs in coverage.py and app.py the tests caught 56. The last one only moves the labels of the colour key a little; every cell keeps its colour. The colours of the heatmap were measured for three kinds of colour blindness, in the light and dark theme.
+- Decided:
+  - "Total cost" is not shown. Wages and penalties stay separate numbers, because their sum would look like money to pay. SPEC section 8 is corrected.
+  - An hour is fully covered if it needs at least one person and nobody is missing. A missing supervisor does not change this.
+  - The heatmap looks like a calendar: days across, hours down, and the numbers in the cells.
+  - If a roster breaks a hard rule, the heatmap and its numbers are not shown either.
+- Limits:
+  - After switching between the light and dark theme, the heatmap changes its colours with the next click. Until then it stays readable.
+  - On a phone the hourly list must be scrolled sideways to see the supervisors. Tapping a cell of the heatmap shows them too.
+- Note: one message of model.py, for a model that the solver refuses, still says that a very large number can be the cause. The loader stops those numbers since session 12, so change the message when model.py is edited next.
+- Next: commit, push and merge this branch. Then the Excel export, then the deployment with a README.
+- Open questions before the deployment: the two of session 11 (memory of the free server, usage statistics).
