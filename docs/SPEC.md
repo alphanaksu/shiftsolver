@@ -167,9 +167,9 @@ A visitor can choose a sample dataset or upload their own five files.
   server's memory while the visitor has the page open. The same is true for the Excel file (section 8
   item 7). While it is being made, openpyxl uses a temporary file for each sheet and deletes it right away.
 - **Personal data.** The page asks visitors to use made-up names and not to upload real personal data.
-- **Limits.** The public server is shared, so an upload may have at most 60 people, 12 shift templates
-  and 1 MB per file. The solver runs for at most 60 seconds; a higher `time_limit_sec` is lowered to 60
-  and the page says so.
+- **Limits.** The app is not deployed (section 11, decision 38). On a public server all visitors would
+  share one small machine, so an upload may have at most 60 people, 12 shift templates and 1 MB per file.
+  The solver runs for at most 60 seconds; a higher `time_limit_sec` is lowered to 60 and the page says so.
 
 **Why a time limit is not enough.** `time_limit_sec` only limits the search, not the building of the
 model, and the number of rest rules (C5) grows with the square of the number of templates. Measured with
@@ -624,3 +624,8 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
     accept is replaced with `�` (section 8).
 37. The message for a model that the solver refuses says that the problem is probably in the program and not
     in the files, because `loader.py` already stops numbers that are too large (section 8).
+
+**Decisions by the owner (session 15)**
+38. The app is not deployed for now. It runs on the user's own computer. A deployment to Streamlit Community
+    Cloud may come later; the open questions about it are in `PROGRESS.md` (session 15).
+39. `README.md` is in English, like the code and this document, and says that the app itself is in Turkish.

@@ -9,7 +9,8 @@ meets coverage and labor rules. Cafe mode and call-center mode (Erlang C). Spec:
 
 ## Stack
 Python 3, OR-Tools (CP-SAT), Streamlit, pandas, Plotly, openpyxl, pytest.
-Deployed on Streamlit Community Cloud from the main branch.
+Runs locally. Not deployed: the owner has put that off for now; it may come later on Streamlit
+Community Cloud.
 
 ## Commands
 - Install: pip install -r requirements.txt   (run at the start of every session)
