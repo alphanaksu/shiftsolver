@@ -199,10 +199,11 @@ def _run_solver(model, time_limit_sec):
             "time_limit_sec değerini artırın veya daha az vardiya çeşidiyle deneyin."
         )
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        # An empty roster breaks no hard rule, so this means a bug or impossible settings.
+        # An empty roster breaks no hard rule, and loader.py stops numbers that are too large
+        # for the solver. So this means a bug.
         raise NoRosterError(
-            "Plan yapılamıyor; dosyalarda çok büyük bir sayı olabilir "
-            f"(solver durumu: {solver.status_name(status)})."
+            "Bu veriyle plan hazırlanamadı. Sorun büyük olasılıkla dosyalarınızda değil, "
+            f"programın kendisinde (solver durumu: {solver.status_name(status)})."
         )
     return solver, solver.status_name(status)
 

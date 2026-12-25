@@ -218,3 +218,23 @@
 - Note: one message of model.py, for a model that the solver refuses, still says that a very large number can be the cause. The loader stops those numbers since session 12, so change the message when model.py is edited next.
 - Next: commit, push and merge this branch. Then the Excel export, then the deployment with a README.
 - Open questions before the deployment: the two of session 11 (memory of the free server, usage statistics).
+
+## Session 14 — Excel export
+- Done: shiftsolver/export.py puts the finished plan into one `.xlsx` file with four sheets: `Özet` (summary, penalties and comparison), `Haftalık plan` (roster), `Saat saat` (hourly coverage) and `Kişiler` (weekly hours of every employee). It calculates nothing itself.
+- Done: app.py has a button "Excel olarak indir" below the summary. It is only there with a finished plan that breaks no hard rule. A click only downloads the file; neither the page nor the solver runs again.
+- Done: the day names and the table rows moved from app.py to export.py, so the screen and the file use the same ones.
+- Done: the message of model.py for a model that the solver refuses no longer blames a very large number (left over from session 12).
+- Done: openpyxl installed and pinned (`openpyxl==3.1.5`). It brings one small package of its own, et_xmlfile. No other package changed.
+- 57 new tests, 490 in total, all passing. The app starts without errors. In a real browser the file of cafe_stress was downloaded with the button: except for the solve time, every cell was the same as in a file that was made separately.
+- Also checked once, not part of the repo: the tests caught all 48 deliberate bugs in export.py and app.py (one of them only after adding a check). A file with strange names (`=1+1`, `#N/A`, invisible characters, an emoji, 300 letters) opened in the preview of macOS.
+- Decided:
+  - Four sheets instead of three: the weekly hours of every employee have their own sheet.
+  - A name that looks like a formula stays plain text. A character that Excel does not accept is replaced with `�`.
+  - The new message of model.py says that the problem is probably in the program and not in the files.
+- Not checked: the file in Microsoft Excel itself. It was read with openpyxl and opened in the preview of macOS.
+- Limits:
+  - Clock times such as 07:00 are text, as on the screen, so Excel cannot subtract them. The paid hours are numbers.
+  - Day names are text too, so sorting by day follows the alphabet and starts with Cuma.
+  - openpyxl uses a temporary file for each sheet while it works and deletes it right away; a test checks that nothing is left.
+- Next: commit, push and merge this branch. Then the deployment to Streamlit Community Cloud with a README.
+- Open questions before the deployment: the two of session 11 (memory of the free server, usage statistics).

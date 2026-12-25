@@ -87,3 +87,10 @@
 - Kavram (neyin yüzdesi?): `cafe_stress` için %57,1, kafenin açık olduğu 84 saatin 48'i demek. Kapalı saatleri de saysaydık %78,6 çıkardı ve plan olduğundan iyi görünürdü.
 - Kavram (ilişkiyi test etmek): Aynı derecede iyi birkaç plan olabilir, bu yüzden "fazla tam 25 olmalı" diye test etmedik. Her planda doğru olması gereken kuralı test ettik: çalışan = gereken − eksik + fazla.
 - Test sorusu: "`cafe_stress` planında 44 personel-saat eksik, ama aynı planda 7 personel-saat fazla var. Solver bu 7 saati eksik olan saatlere kaydırıp eksiği neden 37'ye indiremiyor?"
+
+## Oturum 14 — Excel dosyası
+- Ne değişti: Hazır plan artık ekrandaki düğmeyle dört sayfalık bir Excel dosyası olarak iniyor. Dosyayı `shiftsolver/export.py` hazırlıyor; 57 yeni test var.
+- Kavram (değer ve biçim): Hücrede 44000 sayısı durur, "puan" yalnızca görünüşüdür. Hücreye "44.000 puan" diye yazı koysaydık göze aynı görünürdü, ama Excel onu toplayamazdı.
+- Kavram (yazı mı, komut mu): Excel `=` ile başlayan yazıyı formül sanıp çalıştırır. Yüklenen dosyada birinin adı `=1+1` ise hücreyi "bu yazıdır" diye işaretliyoruz; dışarıdan gelen yazı komut gibi çalışmamalı.
+- Kavram (tek kaynak): Gün adları ve tablo satırları tek yerde duruyor, ekran da Excel de oradan alıyor. İki kopya olsaydı biri değişince öteki eski kalabilirdi.
+- Test sorusu: "İndirdiğin Excel dosyasında 'Haftalık plan' sayfasından bir vardiyayı silersen 'Özet' sayfasındaki toplam maaş değişir mi, neden?"
