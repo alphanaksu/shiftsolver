@@ -25,6 +25,7 @@ Deployed on Streamlit Community Cloud from the main branch.
 - shiftsolver/baseline.py: greedy heuristic for comparison
 - shiftsolver/compare.py: solver vs baseline side by side, and the wage saving
 - shiftsolver/coverage.py: hour-by-hour coverage table and the numbers that come from it
+- shiftsolver/export.py: the finished plan as an Excel file, and the table rows it shares with app.py
 - data/: synthetic sample CSVs    tests/: pytest
 
 ## Rules

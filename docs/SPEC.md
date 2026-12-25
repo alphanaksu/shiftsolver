@@ -1,7 +1,7 @@
 # ShiftSolver — Specification (v0.1)
 
-Status: `loader.py` (section 3), `requirements.py` (section 4), `model.py` (sections 5–8), `validate.py` (section 6), `baseline.py` (section 9), `compare.py` (section 8 item 5), `coverage.py` (section 8 items 2 and 3), the sample datasets (section 10) and `app.py` (section 8) are built. Still to come: the Excel export (section 8 item 7). Every module (`requirements.py`, `model.py`, `validate.py`,
-`loader.py`, `baseline.py`, `compare.py`, `coverage.py`, `app.py`) is built from this document. If code and spec disagree, fix one of them
+Status: everything in this document is built: `loader.py` (section 3), `requirements.py` (section 4), `model.py` (sections 5–8), `validate.py` (section 6), `baseline.py` (section 9), `compare.py` (section 8 item 5), `coverage.py` (section 8 items 2 and 3), `export.py` (section 8 item 7), the sample datasets (section 10) and `app.py` (section 8). Every module (`requirements.py`, `model.py`, `validate.py`,
+`loader.py`, `baseline.py`, `compare.py`, `coverage.py`, `export.py`, `app.py`) is built from this document. If code and spec disagree, fix one of them
 on purpose, never silently.
 
 ---
@@ -164,7 +164,8 @@ A visitor can choose a sample dataset or upload their own five files.
   uploaded twice and files with another name are listed on the screen; the last kind is not used.
 - **Nothing is kept.** `load` reads a folder, so the files are written to a temporary folder that is
   deleted right after the check. They never go into the repository. The data itself is only in the
-  server's memory while the visitor has the page open.
+  server's memory while the visitor has the page open. The same is true for the Excel file (section 8
+  item 7). While it is being made, openpyxl uses a temporary file for each sheet and deletes it right away.
 - **Personal data.** The page asks visitors to use made-up names and not to upload real personal data.
 - **Limits.** The public server is shared, so an upload may have at most 60 people, 12 shift templates
   and 1 MB per file. The solver runs for at most 60 seconds; a higher `time_limit_sec` is lowered to 60
@@ -376,10 +377,24 @@ coverage cost me?"). Penalties are points that express priority, not real money.
    breaks a hard rule is an error and is not compared. The % is returned without rounding.
 6. **Plotly heatmap**: need vs scheduled per day × hour, drawn like a calendar with the days across and
    the hours down; shortfalls highlighted.
-7. **Excel export** (openpyxl): roster, coverage, KPIs on separate sheets.
+7. **Excel export** (`export.py`, openpyxl): one `.xlsx` file with four sheets, all in Turkish.
+   - `Özet`: the KPIs of item 3, except the hours per employee. The three penalties are points in a small
+     table of their own, away from the wages. The comparison of item 5 is below them.
+   - `Haftalık plan`: the roster of item 1.
+   - `Saat saat`: the hourly table of item 2, without the hours in which nobody is needed and nobody works.
+   - `Kişiler`: the hours of every employee next to their contract limits.
+   - `export.py` calculates nothing. The numbers come from the solution, `coverage.py` and `compare.py`,
+     which takes the shortfalls from `validate.py`. The screen uses the same table rows, so both always agree.
+   - A number is stored as a number, and €, puan and % are only its format, so it can be summed and sorted.
+     The wage saving has two decimals here, so a small saving does not look like 0. Clock times are text as
+     on the screen, because "06:00 (ertesi gün)" is not a plain time.
+   - `employee_id` and `shift_id` can come from an upload. They are always written as text, so `=1+1` is not
+     calculated. A character that an Excel file cannot contain is replaced with `�`.
+   - The heading in row 1 stays visible while scrolling. An empty table is a sentence, as on the screen.
 
-**Screen (`app.py`).** It shows items 1 to 6. Everything we write on the screen is in Turkish. Streamlit's
-own texts, such as "Upload" and "1MB per file", have no language setting and stay in English.
+**Screen (`app.py`).** It shows items 1 to 6 and has a button that downloads item 7. Everything we write
+on the screen is in Turkish. Streamlit's own texts, such as "Upload" and "1MB per file", have no language
+setting and stay in English.
 - The solver starts only when the button is pressed. The plan stays on the screen until other data is
   chosen; other clicks do not solve again.
 - Penalties are shown as points without a currency: 100000 cents are 1.000 points.
@@ -394,8 +409,10 @@ own texts, such as "Upload" and "1MB per file", have no language setting and sta
   missing people make a cell lighter, not darker, because dark colours would disappear there.
 - Below the heatmap are the hourly table (without the empty hours) and the weekly hours of every employee
   next to their contract limits.
+- The Excel button is below the summary. The file is made together with the plan, and a click only
+  downloads it: the page does not run again.
 - If the roster breaks a hard rule, the violations are listed. There is no heatmap, no number that comes
-  from `coverage.py` and no comparison.
+  from `coverage.py`, no comparison and no Excel file.
 - An unexpected error gives one Turkish sentence; the details go to the terminal in English.
 
 **Solver contract.** `model.py` takes the parsed inputs and `need_t`, solves with CP-SAT
@@ -409,7 +426,8 @@ It never returns a roster that `validate.py` rejects; the tests assert this on e
 - **No roster in time.** If the time limit ends before any roster is found, `model.py` raises
   `NoRosterError`, which says to raise `time_limit_sec` or use fewer shift templates. It never returns
   an empty roster to hide this. The same error is raised if the solver refuses the model, for example
-  because a penalty is far too large. `loader.py` stops such numbers earlier (section 3.6).
+  because a penalty is far too large. `loader.py` stops such numbers earlier (section 3.6), so this message
+  says that the problem is probably in the program and not in the files.
 
 ---
 
@@ -598,3 +616,11 @@ Hand estimates below are for sanity only; exact numbers come from the code and t
     (section 8).
 34. If a roster breaks a hard rule, the heatmap and the coverage numbers are not shown either, like the
     comparison in decision 21 (section 8).
+
+**Decisions by the owner (session 14)**
+35. The Excel file has four sheets. The weekly hours of every employee are not in the summary but on a sheet
+    of their own, so they are easy to sort (section 8).
+36. In the Excel file a name that looks like a formula stays plain text, and a character that Excel does not
+    accept is replaced with `�` (section 8).
+37. The message for a model that the solver refuses says that the problem is probably in the program and not
+    in the files, because `loader.py` already stops numbers that are too large (section 8).

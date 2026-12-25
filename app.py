@@ -17,6 +17,15 @@ import streamlit as st
 from shiftsolver.baseline import build_baseline
 from shiftsolver.compare import compare
 from shiftsolver.coverage import measure_coverage
+from shiftsolver.export import (
+    DAYS,
+    build_excel,
+    clock,
+    employee_row,
+    hour_row,
+    is_closed,
+    roster_row,
+)
 from shiftsolver.loader import InputError, load
 from shiftsolver.model import NoRosterError, solve
 from shiftsolver.validate import validate
@@ -37,7 +46,6 @@ MAX_PEOPLE = 60
 MAX_SHIFTS = 12
 MAX_SOLVE_SECONDS = 60
 
-DAYS = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
 SHORT_DAYS = ("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")  # they also fit on a phone
 
 # The kinds of hours in the week table: name, colour on a light page, colour on a dark page.
@@ -86,6 +94,8 @@ def show_page():
     plan = st.session_state.get("plan")
     if plan and plan["inputs"] == inputs:  # a plan for other data is not shown
         show_summary(plan["solution"], plan["coverage"])
+        if plan["excel"]:
+            show_download(plan["excel"])
         if plan["coverage"]:
             show_coverage(plan["coverage"])
         show_roster(plan["solution"].roster)
@@ -178,16 +188,18 @@ def make_plan(inputs):
             st.error(str(error))
             return None
         report = validate(solution.roster, **inputs)
-        coverage = comparison = None
-        if report.passed:  # a roster that breaks a hard rule is not measured or compared
+        coverage = comparison = excel = None
+        if report.passed:  # a roster that breaks a hard rule is not measured, compared or exported
             coverage = measure_coverage(solution.roster, inputs["staff"], inputs["need"])
             comparison = compare(build_baseline(**inputs), solution, **inputs)
+            excel = build_excel(solution, coverage, comparison)
     return {
         "inputs": inputs,
         "solution": solution,
         "report": report,
         "coverage": coverage,
         "comparison": comparison,
+        "excel": excel,
     }
 
 
@@ -242,6 +254,16 @@ def show_summary(solution, coverage):
             "hesaba katılmaz. Personel-saat, bir kişinin bir saatidir: 2 saat boyunca 3 kişi "
             "eksikse 6 personel-saat eksiktir."
         )
+
+
+def show_download(excel):
+    st.download_button(
+        "Excel olarak indir",
+        excel,
+        file_name="vardiya_plani.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        on_click="ignore",  # only download: do not run this file again
+    )
 
 
 def show_coverage(coverage):
@@ -317,11 +339,6 @@ def draw_week(hours):
     return figure
 
 
-def is_closed(hour):
-    """Nobody is needed and nobody works, for example at night in a cafe."""
-    return hour["need"] == 0 and hour["scheduled"] == 0
-
-
 def hour_kind(hour):
     """Return the position in HOUR_KINDS. None leaves the cell empty."""
     if is_closed(hour):
@@ -352,45 +369,12 @@ def hour_details(hour):
     return "<br>".join(lines)
 
 
-def hour_row(hour):
-    day, start = divmod(hour["t"], 24)
-    return {
-        "Gün": DAYS[day],
-        "Saat": clock(start),
-        "Gereken": hour["need"],
-        "Çalışan": hour["scheduled"],
-        "Eksik": hour["short"],
-        "Fazla": hour["over"],
-        "Sorumlu": hour["supervisors_on_duty"],
-    }
-
-
-def employee_row(person):
-    return {
-        "Çalışan": person["employee_id"],
-        "Saat": person["hours"],
-        "En az": person["min_hours"],
-        "En fazla": person["max_hours"],
-    }
-
-
 def show_roster(roster):
     st.subheader("Haftalık plan")
     if not roster:
         st.info("Bu planda kimseye vardiya yazılmadı.")
         return
     st.dataframe([roster_row(row) for row in roster], hide_index=True)
-
-
-def roster_row(row):
-    return {
-        "Çalışan": row["employee_id"],
-        "Gün": DAYS[row["day"]],
-        "Vardiya": row["shift_id"],
-        "Başlangıç": clock(row["start"]),
-        "Bitiş": clock(row["end"]),
-        "Ücretli saat": row["paid_hours"],
-    }
 
 
 def show_report(report, settings):
@@ -463,7 +447,7 @@ def show_comparison(comparison):
         )
 
 
-# --- How numbers and hours are written ---
+# --- How numbers are written ---
 
 
 def turkish(number, decimals=0):
@@ -483,11 +467,6 @@ def points(cents):
 def percentage(number):
     """Write 57.14 as %57,1 and 100 as %100. None means that there is nothing to measure."""
     return "–" if number is None else f"%{turkish(number, 1).removesuffix(',0')}"
-
-
-def clock(hour):
-    """Write 7 as 07:00. Hours above 24 are on the next day, so 30 is 06:00."""
-    return f"{hour:02}:00" if hour <= 24 else f"{hour - 24:02}:00 (ertesi gün)"
 
 
 main()

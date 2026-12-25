@@ -5,10 +5,13 @@ The expected numbers of the sample datasets are in docs/SPEC.md, section 10.
 
 import json
 from functools import cache
+from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import streamlit
+from openpyxl import load_workbook
 from streamlit.testing.v1 import AppTest
 
 from shiftsolver.compare import Comparison, Summary
@@ -64,6 +67,11 @@ def table_with(page, column):
     return tables[0].to_dict("records")
 
 
+def excel_file(page):
+    """Return the Excel file of the plan on the page, as openpyxl reads it."""
+    return load_workbook(BytesIO(page.session_state.plan["excel"]))
+
+
 def week_figure(page):
     """Return the week table as Plotly draws it."""
     return json.loads(page.get("plotly_chart")[0].proto.spec)
@@ -105,6 +113,7 @@ def test_page_opens_without_a_plan():
     assert [button.label for button in page.button] == ["Planı hazırla"]
     assert not page.metric and not page.table and not page.dataframe
     assert not page.get("plotly_chart")
+    assert not page.download_button
 
 
 @pytest.mark.parametrize(
@@ -205,6 +214,35 @@ def test_report_shows_every_rule_and_the_shortfalls():
     # The numbers in the rules come from settings.json.
     assert "İki vardiya arasında en az 11 saat dinlenme var" in list(report["Kural"])
     assert "Herkesin haftada en az 2 izin günü var" in list(report["Kural"])
+
+
+@pytest.mark.parametrize("sample", [SMALL_CAFE, STRESS_CAFE, CALL_CENTER])
+def test_excel_file_has_the_same_numbers_as_the_page(sample):
+    def as_on_the_page(number):
+        return f"{number:,.0f}".replace(",", ".")
+
+    page = solved_page(sample)
+    book = excel_file(page)
+    tables = {"Haftalık plan": "Vardiya", "Saat saat": "Gereken", "Kişiler": "En az"}
+    for sheet, column in tables.items():
+        heading, *rows = book[sheet].values
+        assert [dict(zip(heading, row)) for row in rows] == table_with(page, column)
+
+    *plan, _, _, _, _, _, _ = book["Özet"].values  # the last 6 rows are the comparison
+    in_excel = {name: value for name, value, _ in plan}
+    on_the_page = numbers(page)
+    covered = f"{100 * in_excel.pop('Tam karşılanan saatler'):.1f}".replace(".", ",")
+    assert on_the_page.pop("Tam karşılanan saatler") == f"%{covered.removesuffix(',0')}"
+    for name, text in on_the_page.items():
+        assert as_on_the_page(in_excel[name]) == text.removesuffix(" €")
+
+    comparison = page.table[1].value
+    *rows, _ = list(book["Özet"].values)[-5:]  # without the saving
+    assert [name for name, _, _ in rows] == list(comparison[""])
+    for column, heading in ((1, "Basit yöntem"), (2, "Solver")):
+        assert [as_on_the_page(row[column]) for row in rows] == [
+            text.removesuffix(" €") for text in comparison[heading]
+        ]
 
 
 def test_loader_warning_is_shown_before_the_plan_is_made():
@@ -348,9 +386,10 @@ def test_broken_roster_is_reported_and_not_compared(replace_solver):
         }
     ]
     assert len(page.table) == 1  # the report only, no comparison
-    # The week table and its numbers would make a broken plan look usable.
+    # The week table, its numbers and an Excel file would make a broken plan look usable.
     assert not page.get("plotly_chart")
     assert "Tam karşılanan saatler" not in numbers(page)
+    assert not page.download_button
 
 
 # --- Hour by hour: the week table, its numbers and the lists ---
@@ -707,4 +746,47 @@ def test_solver_explains_why_there_is_no_plan():
         "0.0001 saniyede plan bulunamadı; settings.json dosyasındaki time_limit_sec değerini "
         "artırın veya daha az vardiya çeşidiyle deneyin."
     ]
-    assert not page.metric
+    assert not page.metric and not page.download_button
+
+
+# --- Excel file ---
+
+
+@pytest.mark.parametrize("status", ["OPTIMAL", "FEASIBLE"])
+def test_excel_button_belongs_to_the_plan_on_the_page(replace_solver, status):
+    replace_solver(lambda **inputs: made_up_solution(status=status))
+    page = press_button(open_page(SMALL_CAFE))
+    assert [button.label for button in page.download_button] == ["Excel olarak indir"]
+    page.radio[0].set_value(STRESS_CAFE)
+    assert not run(page).download_button
+
+
+def test_excel_button_downloads_the_plan_and_does_not_solve_again(replace_solver, monkeypatch):
+    solved, offered = [], []
+    download_button = streamlit.download_button
+
+    def remember_file(label, content, **options):
+        offered.append((options["file_name"], options["mime"], content))
+        return download_button(label, content, **options)
+
+    monkeypatch.setattr("streamlit.download_button", remember_file)
+    replace_solver(lambda **inputs: solved.append(inputs) or made_up_solution(CAFE_ROSTER))
+    page = press_button(open_page(SMALL_CAFE))
+    assert page.download_button[0].proto.ignore_rerun  # a click does not even run the page again
+    page.download_button[0].click()
+    run(page)  # but if it did, the plan and the file would stay the same
+    assert len(solved) == 1
+    excel = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    assert offered == 2 * [("vardiya_plani.xlsx", excel, page.session_state.plan["excel"])]
+    assert len(excel_file(page)["Haftalık plan"]["A"]) == 1 + len(CAFE_ROSTER)
+
+
+def test_strange_names_in_uploaded_files_are_plain_text_in_excel(replace_solver):
+    files = {
+        name: text.replace("S01", "=1+1").replace("M0715", "M\x0115")
+        for name, text in sample_files().items()
+    }
+    replace_solver(lambda **inputs: made_up_solution([roster_row("=1+1", 0, "M\x0115", 7, 8)]))
+    sheet = excel_file(press_button(upload(files.items())))["Haftalık plan"]
+    assert (sheet["A2"].value, sheet["A2"].data_type) == ("=1+1", "s")
+    assert sheet["C2"].value == "M\ufffd15"

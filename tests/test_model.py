@@ -292,10 +292,15 @@ def test_no_time_to_find_a_roster_is_a_clear_error():
         solve(**inputs | {"settings": SETTINGS | {"time_limit_sec": 0}})
 
 
-def test_numbers_that_are_too_large_for_the_solver_are_a_clear_error():
+def test_a_model_that_the_solver_refuses_does_not_blame_the_files():
+    """The loader stops a penalty this large, so only a bug could bring one to the solver."""
     inputs, _ = load(DATA_FOLDER / "cafe_small")
-    with pytest.raises(NoRosterError, match="çok büyük bir sayı"):
+    with pytest.raises(NoRosterError) as error:
         solve(**inputs | {"settings": SETTINGS | {"penalty_short_cents": 10**17}})
+    assert str(error.value) == (
+        "Bu veriyle plan hazırlanamadı. Sorun büyük olasılıkla dosyalarınızda değil, "
+        "programın kendisinde (solver durumu: MODEL_INVALID)."
+    )
 
 
 def test_person_without_any_availability_gets_no_shifts():
